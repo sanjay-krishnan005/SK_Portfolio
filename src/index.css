@@ -1,77 +1,461 @@
-@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Poppins:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  font-family: "Plus Jakarta Sans", "Poppins", sans-serif;
+/* ==========================================================================
+   Editorial Design Tokens (Exact Warm Stone Light & Warm Charcoal Dark)
+   ========================================================================== */
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
+  --sc-canvas: #171716;
+  --sc-surface: #232321;
+  --surface-strong: #30302c;
+  --sc-ink: #f5f4f0;
+  --sc-ink-soft: #bdbcb6;
+  --sc-accent: #f5f4f0;
+  --sc-accent-ink: #171716;
+  --line: #3b3b36;
+  --line-strong: rgba(245, 244, 240, 0.25);
+  --glass-bg: #232321;
+  --glass-border: #3b3b36;
+  --glass-shadow: 0 18px 25px -20px rgba(0, 0, 0, 0.55);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --gutter: clamp(1.15rem, 4.5vw, 4.5rem);
+  --section-space: clamp(3rem, 6.8vw, 7.25rem);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --sc-canvas: #f7f4f0;
+  --sc-surface: #eeede9;
+  --surface-strong: #e3e2dd;
+  --sc-ink: #141414;
+  --sc-ink-soft: #5b5a57;
+  --sc-accent: #141414;
+  --sc-accent-ink: #f7f4f0;
+  --line: #deddd8;
+  --line-strong: rgba(20, 20, 20, 0.24);
+  --glass-bg: #eeede9;
+  --glass-border: #d8d7d1;
+  --glass-shadow: 0 16px 26px -22px rgba(20, 20, 20, 0.22);
+}
+
+/* ==========================================================================
+   Radial Expanding Circular View Transition (Ultra-Smooth Theme Switch)
+   ========================================================================== */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+  animation: theme-radial-reveal 1s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes theme-radial-reveal {
+  0% {
+    clip-path: circle(0px at var(--theme-x, 50%) var(--theme-y, 44px));
+  }
+  100% {
+    clip-path: circle(var(--theme-r, 150vmax) at var(--theme-x, 50%) var(--theme-y, 44px));
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 html {
-  scroll-behavior: smooth;
-  background-color: #121318;
+  scroll-padding-top: 105px;
+  background-color: var(--sc-canvas);
 }
 
 body {
   margin: 0;
   padding: 0;
-  background-color: #121318;
-  color: #f1f5f9;
-  font-family: "Plus Jakarta Sans", "Poppins", sans-serif;
+  background-color: var(--sc-canvas);
+  color: var(--sc-ink);
+  font-family: "Plus Jakarta Sans", "Instrument Sans", system-ui, sans-serif;
+  letter-spacing: -0.015em;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
-code, .font-mono {
-  font-family: "JetBrains Mono", source-code-pro, Menlo, Monaco, Consolas, monospace;
+h1,
+h2,
+h3,
+.font-display {
+  font-family: "Instrument Sans", "Plus Jakarta Sans", system-ui, sans-serif;
+  letter-spacing: -0.025em;
 }
 
-/* Custom Luxury Gold Scrollbar */
+code,
+pre,
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.wrap {
+  width: min(calc(100% - var(--gutter) * 2), 1180px);
+  margin-inline: auto;
+}
+
+.section-pad {
+  padding-block: var(--section-space);
+}
+
+/* ==========================================================================
+   Editorial Card Surfaces (Subtle Frosted Stone & Charcoal)
+   ========================================================================== */
+.liquid-glass {
+  background: var(--sc-surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-shadow);
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.22s ease, transform 0.3s var(--ease), background-color 0.22s ease;
+}
+
+@media (hover: hover) {
+  .liquid-glass-interactive:hover {
+    border-color: var(--line-strong);
+    transform: translateY(-2px);
+  }
+}
+
+/* Masked Letter Entrance Animation (Option 1 Preloader Handoff) */
+.hero-letter-window {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+@keyframes heroLetterRise {
+  from {
+    transform: translate3d(0, 108%, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+.hero-letter-rise {
+  display: inline-block;
+  animation: heroLetterRise 0.72s var(--ease) both;
+}
+
+/* Lightweight GPU-only scroll entry reveal */
+.sc-reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition: opacity 0.5s var(--ease), transform 0.5s var(--ease);
+}
+
+.sc-reveal[data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #121318;
+  background: var(--sc-canvas);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2a2c36;
-  border-radius: 4px;
-  border: 1px solid rgba(212, 175, 55, 0.2);
+  background: var(--line);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #d4af37;
+  background: var(--sc-ink-soft);
 }
 
-/* Luxury Glow and Glass Utilities */
-.glass-card {
-  background: rgba(26, 27, 36, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
-.glass-card-hover {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-.glass-card-hover:hover {
-  border-color: rgba(212, 175, 55, 0.4);
-  box-shadow: 0 10px 30px -10px rgba(212, 175, 55, 0.15);
-  transform: translateY(-3px);
+/* ==========================================================================
+   Hero Monumental Two-Line Display & Single Travelling Portrait Dock
+   ========================================================================== */
+.hero {
+  height: 100svh;
+  min-height: 580px;
+  position: relative;
 }
 
-.glow-gold {
-  box-shadow: 0 0 25px -5px rgba(212, 175, 55, 0.3);
+.hero-title {
+  text-align: center;
+  margin: 0;
+  font-size: min(10.6vw, 18.5svh, 150px);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  color: var(--sc-ink);
 }
 
-.text-gradient-gold {
-  background: linear-gradient(135deg, #fce99d 0%, #d4af37 50%, #aa8420 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+.hero-portrait-anchor {
+  width: clamp(148px, 28svh, 265px);
+  aspect-ratio: 20 / 23;
+  border-radius: 12px;
+  pointer-events: auto;
+  display: block;
+}
+
+.bio-portrait-anchor {
+  aspect-ratio: 20 / 23;
+  border-radius: 16px;
+}
+
+/* 3D Travelling Portrait Surface */
+.portrait-face {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface-strong);
+}
+
+.portrait-face-front img,
+.portrait-face-front canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.portrait-face-back {
+  transform: rotateY(180deg);
+}
+
+.portrait-face-back img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ==========================================================================
+   Reference-Matched Project Folder Cards (Warm Stone / Warm Charcoal)
+   ========================================================================== */
+.project-folder {
+  text-align: left;
+  width: 100%;
+  color: var(--sc-ink);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  display: block;
+  cursor: pointer;
+}
+
+.folder-scene {
+  perspective: 900px;
+  height: 248px;
+  display: block;
+  position: relative;
+  contain: layout style;
+}
+
+.folder-back {
+  position: absolute;
+  inset: 58px 8px 16px;
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.folder-back::before {
+  content: "";
+  position: absolute;
+  top: -21px;
+  left: -1px;
+  width: 44%;
+  height: 26px;
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 14px 0 0;
+}
+
+.folder-paper {
+  position: absolute;
+  top: 52px;
+  left: 11%;
+  right: 11%;
+  height: 160px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--sc-canvas);
+  transform-origin: 50% 100%;
+  transition: transform 0.35s var(--ease);
+}
+
+.folder-paper-back {
+  transform: translate(-11px, -5px) rotate(-8deg);
+  padding: 14px;
+}
+
+.folder-paper-preview {
+  transform: translate(9px, -2px) rotate(5deg);
+  padding: 6px;
+  overflow: hidden;
+}
+
+.folder-paper-preview img {
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.folder-paper-front {
+  transform: translateY(16px) rotate(-2deg);
+  padding: 14px;
+}
+
+.folder-front {
+  position: absolute;
+  inset: 102px 0 8px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--sc-surface);
+  background: color-mix(in srgb, var(--sc-surface) 84%, transparent);
+  padding: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  transform-origin: 50% 100%;
+  transition: transform 0.35s var(--ease), border-color 0.2s ease, background-color 0.2s ease;
+  box-shadow: var(--glass-shadow);
+}
+
+.folder-front::before {
+  content: "";
+  position: absolute;
+  top: -16px;
+  left: -1px;
+  width: 46%;
+  height: 17px;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: 9px 12px 0 0;
+  background: var(--sc-surface);
+  background: color-mix(in srgb, var(--sc-surface) 84%, transparent);
+}
+
+@media (hover: hover) {
+  .project-folder:hover .folder-paper-back {
+    transform: translate(-18px, -22px) rotate(-13deg);
+  }
+  .project-folder:hover .folder-paper-preview {
+    transform: translate(14px, -26px) rotate(7deg);
+  }
+  .project-folder:hover .folder-paper-front {
+    transform: translateY(-8px) rotate(-3deg);
+  }
+  .project-folder:hover .folder-front {
+    transform: rotateX(-16deg) translateY(3px);
+    border-color: var(--sc-ink-soft);
+  }
+}
+
+/* ==========================================================================
+   Skill Mosaic (Normal Stone / Charcoal Tiles)
+   ========================================================================== */
+.skills-type-mosaic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.skills-type-mosaic li {
+  border: 1px solid var(--line);
+  background: var(--sc-surface);
+  color: var(--sc-ink);
+  border-radius: 4px;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.25s var(--ease);
+}
+
+.skills-type-mosaic li.skill-highlight {
+  background: var(--sc-ink);
+  color: var(--sc-canvas);
+  border-color: var(--sc-ink);
+}
+
+@media (hover: hover) {
+  .skills-type-mosaic li:hover {
+    background: var(--sc-ink);
+    color: var(--sc-canvas);
+    border-color: var(--sc-ink);
+    transform: translateY(-2px);
+  }
+}
+
+@media (max-width: 700px) {
+  .hero-title {
+    font-size: min(10.8vw, 11.5svh);
+  }
+  .hero-portrait-anchor {
+    width: clamp(138px, 28svh, 200px);
+  }
+  .folder-scene {
+    height: 236px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .hero-letter-rise {
+    animation: none;
+  }
+  .folder-paper,
+  .folder-front {
+    transition: none;
+  }
 }

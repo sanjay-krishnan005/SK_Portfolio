@@ -1,151 +1,280 @@
-import React, { useState } from "react";
-import { Link } from "react-scroll";
+import React, { useState, useEffect } from "react";
+import { scroller } from "react-scroll";
+import { motion, AnimatePresence } from "framer-motion";
+import { ArrowLeft, ArrowUpRight, CheckCircle2, X } from "lucide-react";
 import ServicesData from "../data/services";
-import { FaArrowRight, FaTimes, FaCheckCircle } from "react-icons/fa";
+import { EDITORIAL_EASE, ScrollReveal } from "./motion/MotionPrimitives";
 
 const Services = () => {
+  const [activeIndex, setActiveIndex] = useState(0);
   const [selectedService, setSelectedService] = useState(null);
 
+  useEffect(() => {
+    if (!selectedService) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setSelectedService(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedService]);
+
+  const handleSelect = (service, index) => {
+    setActiveIndex(index);
+    setSelectedService({ ...service, index });
+  };
+
+  const jumpToContact = () => {
+    setSelectedService(null);
+    setTimeout(() => {
+      scroller.scrollTo("contact", { smooth: true, duration: 700, offset: -95 });
+    }, 100);
+  };
+
+  const activeTrack = ServicesData[activeIndex] || ServicesData[0];
+  const ActiveIcon = activeTrack.icon;
+
   return (
-    <section id="services" className="py-14 sm:py-20 lg:py-24 bg-[#121318] text-slate-100 relative">
-      <div className="max-w-7xl mx-auto px-5 sm:px-8">
-        {/* Clean, Simple Header matching user's reference */}
-        <div className="flex flex-col items-center text-center mb-10 sm:mb-16">
-          <h2
-            data-aos="fade-down"
-            data-aos-duration="1000"
-            className="text-4xl sm:text-5xl font-extrabold text-white tracking-tight mb-3"
-          >
-            Services
-          </h2>
-          <p
-            data-aos="fade-up"
-            data-aos-duration="1000"
-            className="text-slate-400 text-base sm:text-lg font-medium"
-          >
-            Services that I offer as a freelancer
+    <section id="services" className="section-pad bg-canvas text-ink">
+      <div className="wrap">
+        <ScrollReveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 sm:mb-12">
+          <div>
+            <span className="font-mono text-xs uppercase tracking-widest text-ink-soft block mb-3">
+              Capabilities &amp; Freelance
+            </span>
+            <h2 className="font-display text-4xl sm:text-5xl md:text-6xl font-bold tracking-[-0.03em] leading-[1.02] text-ink m-0">
+              Freelance &amp; Services
+            </h2>
+          </div>
+          <p className="text-sm sm:text-base text-ink-soft max-w-md leading-relaxed m-0">
+            Select any capability track below to inspect full architectural scope and deliverables.
           </p>
-        </div>
+        </ScrollReveal>
 
-        {/* On mobile: Horizontal thumb-swipe snap carousel; on desktop (lg+): 4-column grid */}
-        <div className="flex lg:grid lg:grid-cols-4 gap-5 overflow-x-auto lg:overflow-visible pb-4 pt-2 snap-x snap-mandatory no-scrollbar -mx-5 px-5 lg:mx-0 lg:px-0 items-stretch">
-          {ServicesData.map((service, index) => {
-            const Icon = service.icon;
-            return (
-              <div
-                key={service.id}
-                data-aos="zoom-in-up"
-                data-aos-duration="900"
-                data-aos-delay={index * 100}
-                onClick={() => setSelectedService(service)}
-                className="w-[270px] sm:w-[300px] lg:w-auto flex-shrink-0 snap-center h-[330px] sm:h-[370px] lg:h-[400px] rounded-2xl bg-[#181926]/90 border border-white/5 hover:border-golden/50 transition-all duration-300 hover:-translate-y-2 p-6 sm:p-8 flex flex-col justify-between items-center text-center group shadow-xl shadow-black/40 hover:shadow-golden/10 cursor-pointer relative overflow-hidden"
-              >
-                {/* Subtle Hover Glow Gradient */}
-                <div className="absolute inset-0 bg-gradient-to-b from-golden/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
+        <AnimatePresence mode="wait">
+          {!selectedService ? (
+            <motion.div
+              key="services-stage"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10, scale: 0.98 }}
+              transition={{ duration: 0.34, ease: EDITORIAL_EASE }}
+              className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center"
+            >
+              {/* Left: Compact Architectural Track Matrix (Zero Redundant Paragraphs) */}
+              <div className="lg:col-span-7 flex flex-col border-t border-line">
+                {ServicesData.map((service, idx) => {
+                  const Icon = service.icon;
+                  const isActive = activeIndex === idx;
+                  return (
+                    <button
+                      key={service.id}
+                      type="button"
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      onFocus={() => setActiveIndex(idx)}
+                      onClick={() => handleSelect(service, idx)}
+                      className={`group relative w-full text-left py-3.5 sm:py-4 px-3 sm:px-4 border-b border-line flex items-center justify-between gap-4 transition-colors cursor-pointer ${
+                        isActive ? "bg-surface/90" : "hover:bg-surface/45"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                        <span
+                          className={`font-mono text-xs tabular-nums transition-colors ${
+                            isActive ? "text-ink font-semibold" : "text-ink-soft"
+                          }`}
+                        >
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
 
-                {/* Top Icon */}
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/5 border border-white/10 group-hover:border-golden/40 group-hover:bg-golden/10 flex items-center justify-center text-golden text-2xl sm:text-3xl group-hover:scale-110 transition-all duration-300 mt-4 sm:mt-6 relative z-10">
-                  <Icon />
+                        <span
+                          className={`w-8 h-8 rounded-lg border flex items-center justify-center text-sm shrink-0 transition-colors ${
+                            isActive
+                              ? "bg-accent text-accent-ink border-accent"
+                              : "bg-surface border-line text-ink-soft group-hover:text-ink"
+                          }`}
+                        >
+                          <Icon />
+                        </span>
+
+                        <div className="min-w-0">
+                          <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight text-ink truncate m-0">
+                            {service.title}
+                          </h3>
+                          <span className="block font-mono text-[11px] text-ink-soft truncate lg:hidden">
+                            {service.specialty}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="hidden xl:inline-block font-mono text-[11px] uppercase tracking-wider text-ink-soft max-w-[225px] truncate">
+                          {service.specialty}
+                        </span>
+                        <span
+                          className={`w-7 h-7 rounded-full border border-line flex items-center justify-center transition-transform duration-300 ${
+                            isActive
+                              ? "bg-ink text-canvas translate-x-0.5 -translate-y-0.5"
+                              : "text-ink-soft group-hover:text-ink"
+                          }`}
+                        >
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Right: Kinetic Layered Folio Stage Preview (Hover Synced, Clean Header Only) */}
+              <div className="hidden lg:block lg:col-span-5">
+                <div className="relative py-4 pl-4 pr-2">
+                  {/* Stacked Structural Backing Plates */}
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-6 top-6 bottom-2 rounded-3xl bg-surface-strong/70 border border-line rotate-[2.2deg] translate-x-2"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-5 top-5 bottom-3 rounded-3xl bg-surface/85 border border-line -rotate-[1.4deg]"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(activeTrack, activeIndex)}
+                    className="relative w-full text-left rounded-3xl liquid-glass p-8 min-h-[340px] flex flex-col justify-between group cursor-pointer shadow-xl"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="w-12 h-12 rounded-2xl border border-line bg-surface-strong flex items-center justify-center text-2xl text-ink group-hover:bg-accent group-hover:text-accent-ink transition-colors">
+                        <ActiveIcon />
+                      </div>
+                      <span className="font-mono text-xs tracking-widest uppercase text-ink-soft">
+                        {String(activeIndex + 1).padStart(2, "0")} / {String(ServicesData.length).padStart(2, "0")}
+                      </span>
+                    </div>
+
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={activeTrack.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+                        className="my-6 space-y-2.5"
+                      >
+                        <span className="inline-block font-mono text-[11px] uppercase tracking-widest text-ink-soft">
+                          {activeTrack.specialty}
+                        </span>
+                        <h3 className="font-display text-3xl font-bold tracking-[-0.02em] leading-tight text-ink m-0">
+                          {activeTrack.title}
+                        </h3>
+                      </motion.div>
+                    </AnimatePresence>
+
+                    <div className="pt-5 border-t border-line flex items-center justify-between text-xs font-semibold text-ink">
+                      <span className="font-mono uppercase tracking-wider text-ink-soft">
+                        Open capability brief
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 group-hover:translate-x-1 transition-transform">
+                        <span>Inspect Scope</span>
+                        <ArrowUpRight className="w-4 h-4" />
+                      </span>
+                    </div>
+                  </button>
                 </div>
-
-                {/* Center Title */}
-                <div className="my-auto px-2 relative z-10">
-                  <h3 className="text-lg sm:text-xl lg:text-2xl font-bold text-white group-hover:text-golden transition-colors leading-snug">
-                    {service.title}
-                  </h3>
-                  {service.specialty && (
-                    <span className="inline-block mt-2 text-xs font-semibold text-slate-400 group-hover:text-slate-300 transition-colors">
-                      {service.specialty}
-                    </span>
-                  )}
-                </div>
-
-                {/* Bottom View More Link */}
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key={`service-detail-${selectedService.id}`}
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.36, ease: EDITORIAL_EASE }}
+            >
+              <div className="flex items-center justify-between gap-4 pb-6 mb-8 border-b border-line">
                 <button
                   type="button"
-                  className="inline-flex items-center gap-2 text-golden hover:text-golden-light font-semibold text-sm group-hover:gap-3 transition-all mb-2 sm:mb-4 relative z-10"
+                  onClick={() => setSelectedService(null)}
+                  className="inline-flex items-center gap-2 text-sm font-medium text-ink-soft hover:text-ink transition-colors cursor-pointer"
                 >
-                  <span>View More</span>
-                  <FaArrowRight className="text-xs" />
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>All services ({ServicesData.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedService(null)}
+                  aria-label="Close service details"
+                  className="w-9 h-9 rounded-full liquid-glass flex items-center justify-center text-ink-soft hover:text-ink transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            );
-          })}
-        </div>
 
-        {/* Mobile Swipe Hint */}
-        <div className="flex lg:hidden items-center justify-center gap-2 mt-3 text-xs text-slate-400 font-medium">
-          <span className="w-1.5 h-1.5 rounded-full bg-golden animate-pulse"></span>
-          <span>Swipe cards to explore all services &rarr;</span>
-        </div>
-      </div>
-
-      {/* Lightweight Detail Modal when user clicks "View More" */}
-      {selectedService && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-fade-in"
-          onClick={() => setSelectedService(null)}
-        >
-          <div
-            className="bg-[#181924] border border-golden/40 text-white rounded-2xl max-w-lg w-full p-8 relative shadow-2xl shadow-golden/20 animate-zoom-in text-left"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setSelectedService(null)}
-              aria-label="Close dialog"
-              className="absolute top-4 right-4 text-slate-400 hover:text-white text-xl p-1.5 rounded-full hover:bg-white/10 transition-colors"
-            >
-              <FaTimes />
-            </button>
-
-            <div className="flex items-center gap-4 mb-4">
-              <div className="w-14 h-14 rounded-2xl bg-golden/10 border border-golden/30 text-golden text-2xl flex items-center justify-center flex-shrink-0">
-                {React.createElement(selectedService.icon)}
-              </div>
-              <div>
-                <h3 className="text-2xl font-bold text-white">
-                  {selectedService.title}
-                </h3>
-                <span className="text-xs font-semibold text-golden uppercase tracking-wider">
-                  {selectedService.specialty}
-                </span>
-              </div>
-            </div>
-
-            <p className="text-slate-300 text-sm leading-relaxed mb-6">
-              {selectedService.description}
-            </p>
-
-            {selectedService.deliverables && (
-              <div className="mb-6 bg-white/5 rounded-xl p-4 border border-white/5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-golden mb-3">
-                  Key Deliverables
-                </h4>
-                <div className="space-y-2">
-                  {selectedService.deliverables.map((item, dIdx) => (
-                    <div key={dIdx} className="flex items-center gap-2.5 text-xs text-slate-200">
-                      <FaCheckCircle className="text-golden flex-shrink-0" />
-                      <span>{item}</span>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start text-left">
+                {/* Left Spotlight Card */}
+                <motion.div
+                  initial={{ opacity: 0, x: -24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.4, ease: EDITORIAL_EASE }}
+                  className="lg:col-span-5 p-8 rounded-3xl liquid-glass space-y-6"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="w-14 h-14 rounded-2xl border border-line bg-surface-strong flex items-center justify-center text-2xl text-ink">
+                      {React.createElement(selectedService.icon)}
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
+                    <span className="font-mono text-xs text-ink-soft">
+                      Track {String(selectedService.index + 1).padStart(2, "0")}
+                    </span>
+                  </div>
 
-            <Link
-              to="contact"
-              spy={true}
-              smooth={true}
-              offset={-100}
-              duration={750}
-              onClick={() => setSelectedService(null)}
-              className="cursor-pointer inline-flex items-center justify-center font-bold text-slate-950 bg-golden hover:bg-golden-light py-3 px-8 rounded-full text-sm transition-all shadow-lg shadow-golden/20 hover:scale-[1.02] w-full"
-            >
-              Inquire for this Service &rarr;
-            </Link>
-          </div>
-        </div>
-      )}
+                  <div>
+                    <span className="font-mono text-xs uppercase tracking-wider text-ink-soft">
+                      {selectedService.specialty}
+                    </span>
+                    <h3 className="font-display text-3xl font-bold text-ink mt-1">
+                      {selectedService.title}
+                    </h3>
+                  </div>
+                </motion.div>
+
+                {/* Right Full Brief, Key Deliverables & Inquiry CTA */}
+                <motion.div
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.42, delay: 0.06, ease: EDITORIAL_EASE }}
+                  className="lg:col-span-7 space-y-6"
+                >
+                  <p className="text-base sm:text-lg text-ink-soft leading-relaxed">
+                    {selectedService.description}
+                  </p>
+
+                  {selectedService.deliverables && (
+                    <div className="p-6 rounded-2xl liquid-glass space-y-3">
+                      <h4 className="font-mono text-xs uppercase tracking-wider text-ink-soft mb-2">
+                        Key Deliverables
+                      </h4>
+                      {selectedService.deliverables.map((item, i) => (
+                        <div key={i} className="flex items-start gap-3 text-sm sm:text-base text-ink">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-1" />
+                          <span>{item}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={jumpToContact}
+                    className="inline-flex items-center justify-center gap-2.5 py-3.5 px-7 rounded-lg bg-accent text-accent-ink font-semibold text-sm hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    <span>Inquire about {selectedService.title}</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                </motion.div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </section>
   );
 };

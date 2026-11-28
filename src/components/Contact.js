@@ -1,15 +1,29 @@
 import React, { useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { FaEnvelope, FaMapMarkerAlt, FaPhoneAlt, FaPaperPlane, FaWhatsapp } from "react-icons/fa";
+import { ArrowUpRight, Check, Copy, Mail, MapPin, Phone } from "lucide-react";
+import { FaEnvelope, FaWhatsapp } from "react-icons/fa";
 import { SiGmail } from "react-icons/si";
-import SocialHandles from "./SocialHandles";
 import ContactData from "../data/contact";
+import { ScrollReveal } from "./motion/MotionPrimitives";
 
 const Contact = () => {
   const formRef = useRef();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionFallback, setSubmissionFallback] = useState(null);
+  const [copied, setCopied] = useState(false);
 
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(ContactData.email);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      toast.info(`Email: ${ContactData.email}`);
+    }
+  };
+
+  // Preserved multi-gateway submission pipeline:
+  // 1. Web3Forms -> 2. FormSubmit AJAX -> 3. 1-Click Gmail Web / WhatsApp / Mailto fallback
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -25,7 +39,6 @@ const Contact = () => {
 
     let sent = false;
 
-    // 1. Try Web3Forms if an access key is provided in contact.js
     if (ContactData.web3formsKey) {
       try {
         const res = await fetch("https://api.web3forms.com/submit", {
@@ -51,7 +64,6 @@ const Contact = () => {
       }
     }
 
-    // 2. Try FormSubmit AJAX gateway
     if (!sent) {
       try {
         const res = await fetch(`https://formsubmit.co/ajax/${ContactData.email}`, {
@@ -94,8 +106,6 @@ const Contact = () => {
       e.target.reset();
       setSubmissionFallback(null);
     } else {
-      // Graceful fallback: DO NOT force Windows mail app popup.
-      // Instead, present convenient 1-click web options (Gmail Web, WhatsApp, Mail)
       toast.update(toastId, {
         render: "Server gateway busy. Choose your instant 1-click option below!",
         type: "info",
@@ -130,240 +140,229 @@ const Contact = () => {
   };
 
   return (
-    <section id="contact" className="py-20 bg-[#121318] text-slate-100 relative">
-      <div className="max-w-7xl mx-auto px-5 sm:px-8">
-        {/* Section Header */}
-        <div className="flex flex-col items-center text-center mb-16">
-          <span
-            data-aos="fade-down"
-            data-aos-duration="1000"
-            className="text-golden text-xs md:text-sm font-bold tracking-widest uppercase mb-2 bg-golden/10 px-3.5 py-1 rounded-full border border-golden/20"
-          >
-            Initiate Contact
-          </span>
-          <h2
-            data-aos="zoom-in-up"
-            data-aos-duration="1100"
-            className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight"
-          >
-            Let's <span className="text-golden">Collaborate</span>
-          </h2>
-          <div className="w-16 h-1 bg-gradient-to-r from-golden to-amber-500 rounded-full mt-3"></div>
-        </div>
+    <section id="contact" className="section-pad bg-canvas text-ink">
+      <div className="wrap">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+          {/* Left Column: Editorial Opening & Direct Channels */}
+          <ScrollReveal className="lg:col-span-5 text-left flex flex-col">
+            <span className="font-mono text-xs uppercase tracking-widest text-ink-soft mb-4">
+              Initiate Contact
+            </span>
+            <h2 className="font-display text-5xl sm:text-6xl md:text-7xl font-bold tracking-[-0.04em] leading-[0.95] text-ink mb-6">
+              Let&apos;s talk.
+            </h2>
+            <p className="text-base sm:text-lg text-ink-soft leading-relaxed max-w-md">
+              Whether it&apos;s an AI engineering role, computer vision pipeline, research collaboration, or freelance build, my inbox is open.
+            </p>
 
-        {/* Contact Layout Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 items-start">
-          {/* Left: Direct Channels */}
-          <div
-            data-aos="fade-right"
-            data-aos-duration="1000"
-            className="lg:col-span-5 flex flex-col gap-6"
-          >
-            {/* Direct Channels */}
-            <div className="p-6 sm:p-7 rounded-2xl bg-[#181922]/90 border border-white/10 space-y-4 shadow-xl shadow-black/30 text-left">
-              <div className="mb-2">
-                <span className="text-golden text-xs font-bold uppercase tracking-wider">Get in Touch</span>
-                <h3 className="text-xl sm:text-2xl font-bold text-white mt-1">Direct Inquiries</h3>
-                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Reach out for AI/ML engineering roles, intelligent vision pipelines, IoT telemetry, or technical collaboration.
-                </p>
+            {/* Social Links */}
+            <div className="flex flex-wrap gap-x-6 gap-y-2 mt-7">
+              {ContactData.links.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <a
+                    key={item.name}
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 py-2 text-sm font-medium text-ink hover:underline underline-offset-4"
+                  >
+                    <Icon className="w-4 h-4 text-ink-soft" />
+                    <span>{item.name}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 text-ink-soft" />
+                  </a>
+                );
+              })}
+            </div>
+
+            {/* Direct Contact Metadata */}
+            <div className="mt-9 pt-6 border-t border-line space-y-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <a
+                  href={`mailto:${ContactData.email}`}
+                  className="inline-flex items-center gap-2.5 text-base sm:text-lg font-semibold text-ink hover:underline underline-offset-4 break-all"
+                >
+                  <Mail className="w-4 h-4 text-ink-soft shrink-0" />
+                  <span>{ContactData.email}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  aria-label="Copy email address"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-line bg-surface text-xs font-mono text-ink-soft hover:text-ink transition-colors"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copied ? "Copied" : "Copy"}</span>
+                </button>
               </div>
-              <a
-                href={`mailto:${ContactData.email}`}
-                className="flex items-center gap-4 text-left p-3.5 rounded-xl bg-white/5 border border-white/5 hover:border-golden/40 transition-all group"
-              >
-                <div className="w-10 h-10 rounded-lg bg-golden/10 border border-golden/30 flex items-center justify-center text-golden text-lg group-hover:scale-110 transition-transform">
-                  <FaEnvelope />
-                </div>
-                <div className="overflow-hidden">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Email</span>
-                  <p className="text-sm font-semibold text-white group-hover:text-golden transition-colors truncate">
-                    {ContactData.email}
-                  </p>
-                </div>
-              </a>
 
               {ContactData.phone && (
                 <a
                   href={`tel:${ContactData.phone}`}
-                  className="flex items-center gap-4 text-left p-3.5 rounded-xl bg-white/5 border border-white/5 hover:border-golden/40 transition-all group"
+                  className="flex items-center gap-2.5 text-sm text-ink-soft hover:text-ink transition-colors"
                 >
-                  <div className="w-10 h-10 rounded-lg bg-golden/10 border border-golden/30 flex items-center justify-center text-golden text-lg group-hover:scale-110 transition-transform">
-                    <FaPhoneAlt />
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Phone</span>
-                    <p className="text-sm font-semibold text-white group-hover:text-golden transition-colors">
-                      {ContactData.phone}
-                    </p>
-                  </div>
+                  <Phone className="w-4 h-4 shrink-0" />
+                  <span>{ContactData.phone}</span>
                 </a>
               )}
 
-              <div className="flex items-center gap-4 text-left p-3.5 rounded-xl bg-white/5 border border-white/5">
-                <div className="w-10 h-10 rounded-lg bg-golden/10 border border-golden/30 flex items-center justify-center text-golden text-lg">
-                  <FaMapMarkerAlt />
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Base</span>
-                  <p className="text-sm font-semibold text-white">
-                    {ContactData.address}
-                  </p>
-                </div>
-              </div>
-
-              {/* Social Channels */}
-              <div className="pt-2 flex flex-col items-center">
-                <span className="text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">Social Profiles</span>
-                <SocialHandles />
+              <div className="flex items-center gap-2.5 text-sm text-ink-soft">
+                <MapPin className="w-4 h-4 shrink-0" />
+                <span>{ContactData.address}</span>
               </div>
             </div>
-          </div>
+          </ScrollReveal>
 
-          {/* Right: Modern Luxury Form */}
-          <div
-            data-aos="fade-left"
-            data-aos-duration="1000"
-            className="lg:col-span-7 p-8 rounded-2xl bg-[#181922]/90 border border-white/10 shadow-2xl shadow-black/40 flex flex-col justify-between"
-          >
-            <div>
-              <h3 className="text-2xl font-bold text-white mb-2">Send a Direct Message</h3>
-              <p className="text-sm text-slate-400 mb-6">
-                Have a project inquiry, research collaboration, or opportunity? Fill out the details below.
-              </p>
+          {/* Right Column: Minimalist Editorial Form */}
+          <ScrollReveal delay={0.1} className="lg:col-span-7 text-left">
+            <form ref={formRef} onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-7">
+              <div>
+                <label
+                  htmlFor="user_name"
+                  className="block font-mono text-xs uppercase tracking-wider text-ink-soft mb-2"
+                >
+                  Name *
+                </label>
+                <input
+                  id="user_name"
+                  type="text"
+                  name="user_name"
+                  required
+                  placeholder="Your name"
+                  className="w-full bg-transparent border-0 border-b border-line-strong focus:border-ink text-ink py-3 text-base sm:text-lg outline-none transition-colors placeholder:text-ink-soft/60"
+                />
+              </div>
 
-              <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
-                      Your Name *
-                    </label>
-                    <input
-                      type="text"
-                      name="user_name"
-                      required
-                      placeholder="e.g. John Doe"
-                      className="w-full bg-[#121318] rounded-xl border border-white/10 focus:border-golden focus:ring-1 focus:ring-golden text-white p-3.5 outline-none transition-all placeholder:text-slate-500 text-sm"
-                    />
-                  </div>
+              <div>
+                <label
+                  htmlFor="user_email"
+                  className="block font-mono text-xs uppercase tracking-wider text-ink-soft mb-2"
+                >
+                  Email Address *
+                </label>
+                <input
+                  id="user_email"
+                  type="email"
+                  name="user_email"
+                  required
+                  placeholder="you@company.com"
+                  className="w-full bg-transparent border-0 border-b border-line-strong focus:border-ink text-ink py-3 text-base sm:text-lg outline-none transition-colors placeholder:text-ink-soft/60"
+                />
+              </div>
 
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
-                      Your Email *
-                    </label>
-                    <input
-                      type="email"
-                      name="user_email"
-                      required
-                      placeholder="john@example.com"
-                      className="w-full bg-[#121318] rounded-xl border border-white/10 focus:border-golden focus:ring-1 focus:ring-golden text-white p-3.5 outline-none transition-all placeholder:text-slate-500 text-sm"
-                    />
-                  </div>
-                </div>
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="subject"
+                  className="block font-mono text-xs uppercase tracking-wider text-ink-soft mb-2"
+                >
+                  Subject *
+                </label>
+                <input
+                  id="subject"
+                  type="text"
+                  name="subject"
+                  required
+                  placeholder="AI Engineering Role / Project / Collaboration"
+                  className="w-full bg-transparent border-0 border-b border-line-strong focus:border-ink text-ink py-3 text-base sm:text-lg outline-none transition-colors placeholder:text-ink-soft/60"
+                />
+              </div>
 
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
-                    Subject *
-                  </label>
-                  <input
-                    type="text"
-                    name="subject"
-                    required
-                    placeholder="e.g. AI Engineering Opportunity / Project Inquiry"
-                    className="w-full bg-[#121318] rounded-xl border border-white/10 focus:border-golden focus:ring-1 focus:ring-golden text-white p-3.5 outline-none transition-all placeholder:text-slate-500 text-sm"
-                  />
-                </div>
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="message"
+                  className="block font-mono text-xs uppercase tracking-wider text-ink-soft mb-2"
+                >
+                  What do you have in mind? *
+                </label>
+                <textarea
+                  id="message"
+                  name="message"
+                  required
+                  rows="4"
+                  placeholder="Tell me about your project, timeline, or opportunity..."
+                  className="w-full bg-transparent border-0 border-b border-line-strong focus:border-ink text-ink py-3 text-base sm:text-lg outline-none transition-colors resize-y min-h-[128px] placeholder:text-ink-soft/60"
+                />
+              </div>
 
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
-                    Message *
-                  </label>
-                  <textarea
-                    name="message"
-                    required
-                    rows="4"
-                    placeholder="Describe your project, role, or collaboration inquiry..."
-                    className="w-full bg-[#121318] rounded-xl border border-white/10 focus:border-golden focus:ring-1 focus:ring-golden text-white p-3.5 outline-none transition-all placeholder:text-slate-500 text-sm resize-none"
-                  ></textarea>
-                </div>
-
+              <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-4 pt-2">
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full font-bold text-slate-950 bg-golden hover:bg-golden-light disabled:opacity-50 py-3.5 px-8 rounded-full text-base transition-all duration-300 shadow-lg shadow-golden/25 hover:shadow-golden/40 hover:scale-[1.01] flex items-center justify-center gap-2 cursor-pointer"
+                  className="inline-flex items-center gap-4 px-7 py-4 rounded-lg bg-accent text-accent-ink font-semibold text-sm sm:text-base hover:opacity-90 disabled:opacity-50 transition-all cursor-pointer group"
                 >
-                  <FaPaperPlane className="text-sm" />
-                  <span>{isSubmitting ? "Dispatching..." : "Dispatch Message"}</span>
+                  <span>{isSubmitting ? "Sending..." : "Send message"}</span>
+                  <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </button>
 
-                {/* Instant 1-Click Fallback Card */}
-                {submissionFallback && (
-                  <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-[#14151b] border border-golden/40 shadow-xl text-left animate-fadeIn">
-                    <div className="flex items-center gap-2 text-golden text-sm font-bold mb-1.5">
-                      <span className="w-2 h-2 rounded-full bg-golden animate-ping"></span>
-                      <span>1-Click Instant Dispatch</span>
-                    </div>
-                    <p className="text-xs text-slate-300 mb-3.5 leading-relaxed">
-                      Your message has been pre-formatted for direct delivery! Select your preferred channel below to send it to Sanjay instantly:
-                    </p>
-                    <div className="flex flex-wrap gap-2.5">
-                      <a
-                        href={submissionFallback.gmailUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs transition-all shadow-md shadow-red-950/40 hover:scale-105"
-                      >
-                        <SiGmail className="text-sm" />
-                        <span>Send via Web Gmail</span>
-                      </a>
-                      <a
-                        href={submissionFallback.whatsappUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all shadow-md shadow-emerald-950/40 hover:scale-105"
-                      >
-                        <FaWhatsapp className="text-sm" />
-                        <span>Send via WhatsApp</span>
-                      </a>
-                      <a
-                        href={submissionFallback.mailtoUrl}
-                        className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 font-semibold text-xs transition-all"
-                      >
-                        <FaEnvelope className="text-xs text-golden" />
-                        <span>Mail Client</span>
-                      </a>
-                    </div>
-                  </div>
-                )}
+                {/* Fast direct channels */}
+                <div className="flex items-center gap-4 text-xs font-mono text-ink-soft">
+                  <span>Fast channels:</span>
+                  <a
+                    href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+                      ContactData.email
+                    )}&su=${encodeURIComponent("Portfolio Collaboration Inquiry")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-ink hover:underline underline-offset-4"
+                  >
+                    <SiGmail className="text-red-400" />
+                    <span>Gmail Web</span>
+                  </a>
+                  <a
+                    href={`https://wa.me/918072286139?text=${encodeURIComponent(
+                      "Hi Sanjay, I visited your portfolio and would like to connect!"
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-ink hover:underline underline-offset-4"
+                  >
+                    <FaWhatsapp className="text-emerald-400" />
+                    <span>WhatsApp</span>
+                  </a>
+                </div>
+              </div>
 
-                {/* Direct Alternative Shortcuts */}
-                <div className="pt-2 flex flex-wrap items-center justify-between text-xs text-slate-400 gap-2 border-t border-white/5">
-                  <span>Direct fast channels:</span>
-                  <div className="flex items-center gap-3">
+              {/* Instant 1-Click Fallback Card when network gateway fails */}
+              {submissionFallback && (
+                <div className="sm:col-span-2 p-5 rounded-2xl border border-line bg-surface space-y-3">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                    <span>1-Click Instant Dispatch</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-ink-soft leading-relaxed">
+                    Direct form gateway was unavailable — your message is ready below for instant 1-click delivery:
+                  </p>
+                  <div className="flex flex-wrap gap-2.5 pt-1">
                     <a
-                      href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(ContactData.email)}&su=${encodeURIComponent("Portfolio Collaboration Inquiry")}`}
+                      href={submissionFallback.gmailUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-slate-300 hover:text-golden transition-colors font-medium"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold text-xs transition-colors"
                     >
-                      <SiGmail className="text-red-400 text-xs" />
-                      <span>Gmail Web</span>
+                      <SiGmail />
+                      <span>Send via Web Gmail</span>
                     </a>
-                    <span className="text-white/20">•</span>
                     <a
-                      href={`https://wa.me/918072286139?text=${encodeURIComponent("Hi Sanjay, I visited your portfolio and would like to connect!")}`}
+                      href={submissionFallback.whatsappUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-slate-300 hover:text-golden transition-colors font-medium"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors"
                     >
-                      <FaWhatsapp className="text-emerald-400 text-xs" />
-                      <span>WhatsApp</span>
+                      <FaWhatsapp />
+                      <span>Send via WhatsApp</span>
+                    </a>
+                    <a
+                      href={submissionFallback.mailtoUrl}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-line bg-canvas text-ink font-semibold text-xs hover:border-ink-soft transition-colors"
+                    >
+                      <FaEnvelope />
+                      <span>Mail Client</span>
                     </a>
                   </div>
                 </div>
-              </form>
-            </div>
-          </div>
+              )}
+            </form>
+          </ScrollReveal>
         </div>
       </div>
     </section>

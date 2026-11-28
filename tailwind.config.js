@@ -3,20 +3,31 @@ module.exports = {
   content: ["./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
+      fontFamily: {
+        display: ['"Instrument Sans"', '"Plus Jakarta Sans"', "system-ui", "sans-serif"],
+        sans: ['"Plus Jakarta Sans"', '"Instrument Sans"', "system-ui", "sans-serif"],
+        mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
+      },
       colors: {
-        "dark-orange": "#D4AF37", // Radiant Metallic Gold
-        "golden": "#D4AF37",
-        "golden-light": "#F3D068",
-        "golden-dark": "#B89628",
-        "light-black": "#121318", // Sleek Charcoal / Light Black
-        "charcoal": "#181920",
-        "darkblue": "#121318", // Replaces legacy darkblue with light-black
-        "surface-dark": "#1A1B24",
-        "cornsilk": "#1E202A",
-        "whitesmoke": "#16171E",
+        canvas: "var(--sc-canvas)",
+        surface: "var(--sc-surface)",
+        "surface-strong": "var(--surface-strong)",
+        ink: "var(--sc-ink)",
+        "ink-soft": "var(--sc-ink-soft)",
+        line: "var(--line)",
+        accent: "var(--sc-accent)",
+        "accent-ink": "var(--sc-accent-ink)",
+        // Preserved semantic aliases for backward compatibility
+        "dark-orange": "#f5f4f0",
+        golden: "#f5f4f0",
+        "golden-light": "#ffffff",
+        "golden-dark": "#bdbcb6",
+        "light-black": "#171716",
+        charcoal: "#232321",
+        darkblue: "#171716",
+        "surface-dark": "#232321",
       },
     },
   },
   plugins: [],
 };
-

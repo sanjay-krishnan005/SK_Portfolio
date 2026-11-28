@@ -1,72 +1,59 @@
 import React from "react";
+import { Award } from "lucide-react";
 import CertificationsData from "../data/certifications";
-import { TbCertificate } from "react-icons/tb";
+import { ScrollReveal, StaggerContainer, StaggerItem } from "./motion/MotionPrimitives";
 
 const Certifications = () => {
   return (
-    <section id="certifications" className="py-20 bg-[#121318] text-slate-100 relative">
-      <div className="max-w-6xl mx-auto px-5 sm:px-8">
-        {/* Section Header */}
-        <div className="flex flex-col items-center text-center mb-12">
-          <span
-            data-aos="fade-down"
-            data-aos-duration="1000"
-            className="text-golden text-xs md:text-sm font-bold tracking-widest uppercase mb-2 bg-golden/10 px-3.5 py-1 rounded-full border border-golden/20"
-          >
-            Verified Credentials
-          </span>
-          <h2
-            data-aos="zoom-in-up"
-            data-aos-duration="1100"
-            className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight"
-          >
-            Certifications & <span className="text-golden">Licensing</span>
-          </h2>
-          <div className="w-16 h-1 bg-gradient-to-r from-golden to-amber-500 rounded-full mt-3"></div>
-        </div>
+    <section id="certifications" className="section-pad editorial-divider bg-canvas text-ink">
+      <div className="wrap">
+        <ScrollReveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div>
+            <span className="font-mono text-xs uppercase tracking-widest text-ink-soft block mb-3">
+              Verified Credentials &middot; {CertificationsData.length} Certificates
+            </span>
+            <h2 className="font-display text-4xl sm:text-5xl md:text-6xl font-bold tracking-[-0.03em] leading-none text-ink m-0">
+              Certifications
+            </h2>
+          </div>
+          <p className="text-base sm:text-lg text-ink-soft max-w-md leading-relaxed m-0">
+            Academic &amp; industry coursework across Stanford/DeepLearning.AI, IIT NPTEL, IBM, Kaggle, and Data Science.
+          </p>
+        </ScrollReveal>
 
-        {/* Credentials Grid - Compact Minimalist on mobile */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-6">
-          {CertificationsData.map((cert, index) => {
-            return (
-              <div
-                key={index}
-                data-aos="zoom-in-up"
-                data-aos-duration="1000"
-                className="p-3.5 sm:p-7 rounded-xl sm:rounded-2xl bg-[#181922]/90 border border-white/10 hover:border-golden/50 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between group shadow-lg shadow-black/20 text-left"
-              >
-                <div className="flex items-start gap-3 sm:gap-4 text-left">
-                  <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-golden/10 border border-golden/30 flex items-center justify-center text-golden text-base sm:text-2xl flex-shrink-0 group-hover:scale-110 group-hover:shadow-md group-hover:shadow-golden/20 transition-all mt-0.5">
-                    <TbCertificate />
+        <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {CertificationsData.map((cert, index) => (
+            <StaggerItem key={index}>
+              <article className="h-full p-6 sm:p-7 rounded-2xl border border-line bg-surface hover:border-ink-soft transition-colors flex flex-col justify-between gap-5 text-left">
+                <div className="flex items-start gap-4">
+                  <div className="w-11 h-11 rounded-xl border border-line bg-canvas flex items-center justify-center text-ink shrink-0 mt-0.5">
+                    <Award className="w-5 h-5" />
                   </div>
-                  <div className="text-left flex-grow">
-                    <h3 className="font-bold text-sm sm:text-lg md:text-xl text-white group-hover:text-golden transition-colors leading-tight text-left">
-                      {cert.title}
-                    </h3>
-                    <p className="text-xs sm:text-sm font-semibold text-slate-300 mt-0.5 sm:mt-1 text-left">
-                      {cert.issuer}
-                    </p>
-                    <span className="inline-block text-[10px] sm:text-[11px] text-golden mt-1 sm:mt-1.5 font-mono tracking-wider bg-golden/10 border border-golden/20 px-2 py-0.5 rounded">
+                  <div className="min-w-0">
+                    <span className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">
                       {cert.date}
                     </span>
+                    <h3 className="font-display text-xl sm:text-2xl font-semibold text-ink leading-snug mt-0.5">
+                      {cert.title}
+                    </h3>
+                    <p className="text-sm text-ink-soft mt-1">{cert.issuer}</p>
                   </div>
                 </div>
 
-                {/* Skill Pills */}
-                <div className="flex flex-wrap gap-1.5 sm:gap-2 mt-3 sm:mt-6 pt-2.5 sm:pt-4 border-t border-white/5 text-left justify-start">
+                <div className="flex flex-wrap gap-2 pt-4 border-t border-line">
                   {cert.skills.map((skill, sIdx) => (
                     <span
                       key={sIdx}
-                      className="bg-white/5 border border-white/10 text-slate-300 text-[10px] sm:text-xs font-medium px-2 sm:px-3 py-0.5 sm:py-1 rounded-md sm:rounded-full text-left"
+                      className="px-2.5 py-1 rounded bg-canvas border border-line font-mono text-xs text-ink-soft"
                     >
                       {skill}
                     </span>
                   ))}
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              </article>
+            </StaggerItem>
+          ))}
+        </StaggerContainer>
       </div>
     </section>
   );

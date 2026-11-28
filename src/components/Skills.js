@@ -1,182 +1,139 @@
-import React from "react";
+import React, { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import SkillsData from "../data/skills";
-import { FaBrain, FaServer, FaCloud, FaMicrochip } from "react-icons/fa";
+import { EDITORIAL_EASE, ScrollReveal, StaggerContainer, StaggerItem } from "./motion/MotionPrimitives";
+
+const SKILL_GROUPS = [
+  {
+    id: "ai-ml",
+    shortLabel: "AI & ML",
+    title: "AI, Deep Learning & Vision",
+    note: "Neural architectures, real-time computer vision, model training & analytical pipelines.",
+    categories: ["AI & ML"],
+    offsetClass: "",
+  },
+  {
+    id: "languages-stack",
+    shortLabel: "Full-Stack",
+    title: "Languages & Full-Stack",
+    note: "Type-safe interfaces, high-speed FastAPI/Express services & production web applications.",
+    categories: ["Programming", "Development"],
+    offsetClass: "lg:mt-14",
+  },
+  {
+    id: "cloud-edge-tools",
+    shortLabel: "Cloud & Edge",
+    title: "Cloud, Databases, Edge & Tools",
+    note: "Cloud infrastructure, embedded Jetson Nano / IoT telemetry & MLOps experimentation tooling.",
+    categories: ["Cloud & DB", "IoT & Edge", "Tools"],
+    offsetClass: "lg:mt-28",
+  },
+];
+
+const SkillGroupCard = ({ group, items }) => (
+  <article
+    aria-labelledby={`skills-${group.id}`}
+    className={`border-t-2 border-ink pt-6 lg:pt-7 min-w-0 ${group.offsetClass}`}
+  >
+    <div className="flex items-baseline justify-between gap-3">
+      <h3
+        id={`skills-${group.id}`}
+        className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.03em] leading-[1.12] text-ink"
+      >
+        {group.title}
+      </h3>
+      <span className="font-mono text-xs text-ink-soft shrink-0">{items.length}</span>
+    </div>
+
+    <p className="text-sm text-ink-soft leading-relaxed mt-4 mb-5 max-w-[34ch]">
+      {group.note}
+    </p>
+
+    <ul className="skills-type-mosaic">
+      {items.map((skill, idx) => {
+        const SkillIcon = skill.icon;
+        const isAccent = idx % 4 === 0;
+        return (
+          <li key={skill.name} className={isAccent ? "skill-highlight" : ""}>
+            {SkillIcon && <SkillIcon className="text-base shrink-0 opacity-90" aria-hidden="true" />}
+            <span>{skill.name}</span>
+          </li>
+        );
+      })}
+    </ul>
+  </article>
+);
 
 const Skills = () => {
-  const domains = [
-    {
-      title: "Core AI, Deep Learning & Computer Vision",
-      tagline: "Neural network architectures, computer vision pipelines & model training",
-      badge: "Core Specialty",
-      icon: FaBrain,
-      filterKeys: ["AI & ML"],
-    },
-    {
-      title: "Full-Stack AI Integration & High-Speed APIs",
-      tagline: "Scalable REST APIs, reactive frontends & responsive user interfaces",
-      badge: "Production Ready",
-      icon: FaServer,
-      filterKeys: ["Programming", "Development"],
-    },
-    {
-      title: "Cloud Infrastructure & Database Architecture",
-      tagline: "Cloud computing, persistent storage & distributed data pipelines",
-      badge: "Cloud Native",
-      icon: FaCloud,
-      filterKeys: ["Cloud & DB"],
-    },
-    {
-      title: "Edge AI, IoT Telemetry & Developer Tooling",
-      tagline: "Embedded microcomputers, hardware sensor integration & MLOps tools",
-      badge: "Edge Deployments",
-      icon: FaMicrochip,
-      filterKeys: ["IoT & Edge", "Tools"],
-    },
-  ];
-
-  const track1Skills = SkillsData.slice(0, 14);
-  const track2Skills = SkillsData.slice(14);
+  const [mobileTab, setMobileTab] = useState(0);
+  const activeGroup = SKILL_GROUPS[mobileTab] || SKILL_GROUPS[0];
+  const activeItems = SkillsData.filter((s) => activeGroup.categories.includes(s.category));
 
   return (
-    <section id="skills" className="py-14 sm:py-20 lg:py-24 bg-[#121318] text-slate-100 relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-5 sm:px-8">
-        {/* Section Header */}
-        <div className="flex flex-col items-center text-center mb-8 sm:mb-10">
-          <span
-            data-aos="fade-down"
-            data-aos-duration="1000"
-            className="text-golden text-xs md:text-sm font-bold tracking-widest uppercase mb-2 bg-golden/10 px-3.5 py-1 rounded-full border border-golden/20"
-          >
-            Technical Ecosystem
-          </span>
-          <h2
-            data-aos="zoom-in-up"
-            data-aos-duration="1100"
-            className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight"
-          >
-            Skills & <span className="text-golden">Architecture</span>
-          </h2>
-          <div className="w-16 h-1 bg-gradient-to-r from-golden to-amber-500 rounded-full mt-3"></div>
-        </div>
+    <section id="skills" className="section-pad bg-canvas text-ink">
+      <div className="wrap">
+        <ScrollReveal className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-10 md:mb-16">
+          <div>
+            <span className="font-mono text-xs uppercase tracking-widest text-ink-soft block mb-3">
+              Technical Capabilities &middot; {SkillsData.length} Technologies
+            </span>
+            <h2 className="font-display text-4xl sm:text-5xl md:text-6xl font-bold tracking-[-0.03em] leading-none text-ink m-0">
+              Tech Stack
+            </h2>
+          </div>
+          <p className="text-sm sm:text-lg text-ink-soft max-w-sm leading-relaxed m-0">
+            The models, frameworks, cloud databases, and edge hardware behind my work.
+          </p>
+        </ScrollReveal>
 
-        {/* Automatic Skills Logo Horizontal Mover */}
-        <div className="mb-10 sm:mb-14 relative overflow-hidden py-3 bg-[#181922]/50 border-y border-white/5 rounded-2xl shadow-inner">
-          {/* Gradient Edge Masks */}
-          <div className="pointer-events-none absolute inset-y-0 left-0 w-16 sm:w-28 bg-gradient-to-r from-[#121318] to-transparent z-10"></div>
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-16 sm:w-28 bg-gradient-to-l from-[#121318] to-transparent z-10"></div>
-
-          {/* Track 1: Gliding Left */}
-          <div className="flex gap-3 sm:gap-4 whitespace-nowrap animate-marquee py-1.5">
-            {[...track1Skills, ...track1Skills].map((skill, idx) => {
-              const Icon = skill.icon;
+        {/* Mobile Compact Domain Switcher (Fits on 1 Phone Screen) */}
+        <div className="lg:hidden space-y-6">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist">
+            {SKILL_GROUPS.map((group, idx) => {
+              const isSelected = mobileTab === idx;
               return (
-                <div
-                  key={`t1-${idx}`}
-                  className="flex items-center gap-2.5 px-3.5 sm:px-4 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:border-golden/40 transition-all shrink-0 group/logo shadow-sm cursor-default hover:bg-golden/10"
+                <button
+                  key={group.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setMobileTab(idx)}
+                  className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                    isSelected
+                      ? "bg-accent text-accent-ink font-semibold"
+                      : "liquid-glass text-ink-soft"
+                  }`}
                 >
-                  {Icon && (
-                    <Icon
-                      style={{ color: skill.color }}
-                      className="text-lg sm:text-xl transition-transform duration-300 group-hover/logo:scale-125"
-                    />
-                  )}
-                  <span className="text-xs sm:text-sm font-semibold text-slate-200 group-hover/logo:text-white">
-                    {skill.name}
-                  </span>
-                </div>
+                  {group.shortLabel}
+                </button>
               );
             })}
           </div>
 
-          {/* Track 2: Gliding Right (Reverse) */}
-          <div className="flex gap-3 sm:gap-4 whitespace-nowrap animate-marquee-reverse py-1.5">
-            {[...track2Skills, ...track2Skills].map((skill, idx) => {
-              const Icon = skill.icon;
-              return (
-                <div
-                  key={`t2-${idx}`}
-                  className="flex items-center gap-2.5 px-3.5 sm:px-4 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:border-golden/40 transition-all shrink-0 group/logo shadow-sm cursor-default hover:bg-golden/10"
-                >
-                  {Icon && (
-                    <Icon
-                      style={{ color: skill.color }}
-                      className="text-lg sm:text-xl transition-transform duration-300 group-hover/logo:scale-125"
-                    />
-                  )}
-                  <span className="text-xs sm:text-sm font-semibold text-slate-200 group-hover/logo:text-white">
-                    {skill.name}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeGroup.id}
+              initial={{ opacity: 0, x: 14 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -14 }}
+              transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+            >
+              <SkillGroupCard group={{ ...activeGroup, offsetClass: "" }} items={activeItems} />
+            </motion.div>
+          </AnimatePresence>
         </div>
 
-        {/* DOMAIN ARCHITECTURE BENTO */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
-          {domains.map((domain, dIdx) => {
-            const Icon = domain.icon;
-            const domainSkills = SkillsData.filter((skill) =>
-              domain.filterKeys.includes(skill.category)
-            );
-
+        {/* Desktop Asymmetric Staggered 3-Column Mosaic */}
+        <StaggerContainer className="hidden lg:grid lg:grid-cols-3 gap-9 items-start">
+          {SKILL_GROUPS.map((group) => {
+            const items = SkillsData.filter((s) => group.categories.includes(s.category));
             return (
-              <div
-                key={dIdx}
-                data-aos="zoom-in-up"
-                data-aos-duration="1000"
-                className="p-5 sm:p-7 rounded-2xl bg-[#181922]/90 border border-white/10 hover:border-golden/50 transition-all duration-300 shadow-xl shadow-black/40 hover:-translate-y-1.5 group flex flex-col justify-between text-left"
-              >
-                <div className="text-left">
-                  {/* Domain Header */}
-                  <div className="flex items-center justify-between gap-2 mb-3 text-left">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-golden/10 border border-golden/30 flex items-center justify-center text-golden text-lg group-hover:scale-110 transition-transform">
-                        <Icon />
-                      </div>
-                      <span className="text-xs font-bold uppercase tracking-wider text-golden bg-golden/10 border border-golden/20 px-2.5 py-0.5 rounded-full">
-                        {domain.badge}
-                      </span>
-                    </div>
-                    <span className="text-xs font-mono text-slate-400">
-                      {domainSkills.length} Technologies
-                    </span>
-                  </div>
-
-                  <h3 className="text-xl font-bold text-white group-hover:text-golden transition-colors leading-snug mb-1 text-left">
-                    {domain.title}
-                  </h3>
-                  <p className="text-xs text-slate-400 leading-relaxed mb-6 text-left">
-                    {domain.tagline}
-                  </p>
-
-                  {/* Skill Chips */}
-                  <div className="flex flex-wrap gap-2.5 text-left justify-start">
-                    {domainSkills.map((skill, sIdx) => {
-                      const SkillIcon = skill.icon;
-                      return (
-                        <div
-                          key={sIdx}
-                          className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10 hover:border-golden/40 hover:bg-golden/10 transition-all duration-200 cursor-pointer group/item"
-                        >
-                          {SkillIcon && (
-                            <SkillIcon
-                              style={{ color: skill.color }}
-                              className="text-base group-hover/item:scale-110 transition-transform"
-                            />
-                          )}
-                          <span className="text-xs font-semibold text-slate-200 group-hover/item:text-white">
-                            {skill.name}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+              <StaggerItem key={group.id}>
+                <SkillGroupCard group={group} items={items} />
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerContainer>
       </div>
     </section>
   );
