@@ -61,18 +61,6 @@ html.lenis body {
   overflow: hidden;
 }
 
-html.theme-mobile-fade body,
-html.theme-mobile-fade .liquid-glass,
-html.theme-mobile-fade header {
-  transition: background-color 0.2s ease, color 0.16s ease, border-color 0.2s ease;
-}
-
-html.theme-switching *,
-html.theme-switching *::before,
-html.theme-switching *::after {
-  transition: none !important;
-}
-
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -86,17 +74,15 @@ html.theme-switching *::after {
 ::view-transition-new(root) {
   z-index: 9999;
   will-change: clip-path;
-  transform: translateZ(0);
-  animation: theme-radial-reveal 0.92s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
-@keyframes theme-radial-reveal {
-  0% {
-    clip-path: circle(0px at var(--theme-x, 50%) var(--theme-y, 44px));
-  }
-  100% {
-    clip-path: circle(var(--theme-r, 150vmax) at var(--theme-x, 50%) var(--theme-y, 44px));
-  }
+[data-theme="light"] .code-glyph-canvas {
+  filter: invert(1);
+}
+
+[data-theme="dark"] .theme-icon-moon,
+[data-theme="light"] .theme-icon-sun {
+  display: none;
 }
 
 *,
@@ -155,7 +141,7 @@ pre,
   box-shadow: var(--glass-shadow);
   position: relative;
   overflow: hidden;
-  transition: border-color 0.22s ease, transform 0.3s var(--ease), background-color 0.22s ease;
+  transition: border-color 0.22s ease, transform 0.3s var(--ease);
 }
 
 @media (hover: hover) {
@@ -382,7 +368,7 @@ pre,
   justify-content: space-between;
   align-items: flex-end;
   transform-origin: 50% 100%;
-  transition: transform 0.35s var(--ease), border-color 0.2s ease, background-color 0.2s ease;
+  transition: transform 0.35s var(--ease), border-color 0.2s ease;
   box-shadow: var(--glass-shadow);
 }
 
@@ -440,7 +426,7 @@ pre,
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.25s var(--ease);
+  transition: transform 0.25s var(--ease), border-color 0.2s ease;
 }
 
 .skills-type-mosaic li.skill-highlight {

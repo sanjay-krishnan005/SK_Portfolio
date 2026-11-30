@@ -45,44 +45,52 @@ const PortraitJourney = ({ line1Ref, line2Ref }) => {
     let idleFrames = 0;
     let baseW = 0;
     let baseH = 0;
+    let metrics = null;
+    let wasOutOfView = false;
 
-    const tick = () => {
+    const measure = () => {
       const heroSlot = document.getElementById("hero-portrait-anchor");
       const bioSlot = document.getElementById("bio-portrait-anchor");
       const outer = outerRef.current;
+      if (!heroSlot || !bioSlot || !outer) return false;
+
+      const sy = window.scrollY;
+      const heroRect = heroSlot.getBoundingClientRect();
+      const bioRect = bioSlot.getBoundingClientRect();
+      baseW = Math.max(1, bioRect.width);
+      baseH = Math.max(1, bioRect.height);
+      outer.style.width = `${baseW}px`;
+      outer.style.height = `${baseH}px`;
+
+      metrics = {
+        heroLeft: heroRect.left,
+        heroDocTop: heroRect.top + sy,
+        heroW: heroRect.width,
+        bioLeft: bioRect.left,
+        bioDocTop: bioRect.top + sy,
+        bioW: baseW,
+        bioH: baseH,
+        vh: window.innerHeight,
+        targetScroll: Math.max(120, bioRect.top - heroRect.top - 90),
+      };
+      return true;
+    };
+
+    const tick = () => {
+      const outer = outerRef.current;
       const flip = flipRef.current;
 
-      if (!heroSlot || !bioSlot || !outer || !flip) {
+      if (!outer || !flip || (!metrics && !measure())) {
         rafRef.current = requestAnimationFrame(tick);
         return;
       }
 
-      const heroRect = heroSlot.getBoundingClientRect();
-      const bioRect = bioSlot.getBoundingClientRect();
-
-      // Lock fixed outer box to bio dimensions cleanly without per-frame layout reflow
-      if (
-        Math.abs(bioRect.width - baseW) > 0.5 ||
-        Math.abs(bioRect.height - baseH) > 0.5
-      ) {
-        baseW = Math.max(1, bioRect.width);
-        baseH = Math.max(1, bioRect.height);
-        outer.style.width = `${baseW}px`;
-        outer.style.height = `${baseH}px`;
-      }
-
       const y = window.scrollY;
-      const heroCenterPageY = heroRect.top + y;
-      const bioCenterPageY = bioRect.top + y;
-      const targetScroll = Math.max(120, bioCenterPageY - heroCenterPageY - 90);
+      const { heroLeft, heroDocTop, heroW, bioLeft, bioDocTop, bioW, vh, targetScroll } = metrics;
 
-      const rawProgress = y / targetScroll;
-      const progress = Math.min(Math.max(rawProgress, 0), 1);
-      const ease = progress * progress * (3 - 2 * progress);
-
-      // Option A Two-Line Monumental Split Scroll (< AI ENGINEER left, & DEVELOPER /> right)
-      const heroP = Math.min(Math.max(y / Math.max(420, window.innerHeight * 0.8), 0), 1);
-      if (!shouldReduceMotion) {
+      // Fast skip once scrolled completely below hero & bio portrait band
+      const heroP = Math.min(Math.max(y / Math.max(420, vh * 0.8), 0), 1);
+      if (!shouldReduceMotion && y <= vh * 1.4) {
         if (line1Ref?.current) {
           line1Ref.current.style.transform = `translate3d(${-heroP * 115}px, ${-heroP * 18}px, 0)`;
           line1Ref.current.style.opacity = `${Math.max(0.12, 1 - heroP * 0.9)}`;
@@ -93,24 +101,36 @@ const PortraitJourney = ({ line1Ref, line2Ref }) => {
         }
       }
 
-      // Navbar wordmark subtle rotation on scroll
-      const wordmark = document.getElementById("nav-wordmark");
-      if (wordmark && !shouldReduceMotion) {
-        const tilt = Math.sin(Math.min(y, 1200) * 0.005) * -14;
-        wordmark.style.transform = `rotate(${tilt.toFixed(2)}deg)`;
+      // Navbar wordmark subtle rotation on scroll (bounded near top to avoid off-screen churn)
+      if (!shouldReduceMotion && y <= 1350) {
+        const wordmark = document.getElementById("nav-wordmark");
+        if (wordmark) {
+          const tilt = Math.sin(Math.min(y, 1200) * 0.005) * -14;
+          wordmark.style.transform = `rotate(${tilt.toFixed(2)}deg)`;
+        }
       }
 
-      // Pure GPU-composited Portrait Interpolation (translate3d + uniform scale)
-      const left = heroRect.left + (bioRect.left - heroRect.left) * ease;
-      const top = heroRect.top + (bioRect.top - heroRect.top) * ease;
-      const curW = heroRect.width + (bioRect.width - heroRect.width) * ease;
+      const rawProgress = y / targetScroll;
+      const progress = Math.min(Math.max(rawProgress, 0), 1);
+      const ease = progress * progress * (3 - 2 * progress);
+
+      const heroViewportTop = heroDocTop - y;
+      const bioViewportTop = bioDocTop - y;
+
+      const left = heroLeft + (bioLeft - heroLeft) * ease;
+      const top = heroViewportTop + (bioViewportTop - heroViewportTop) * ease;
+      const curW = heroW + (bioW - heroW) * ease;
       const scale = curW / Math.max(1, baseW);
 
-      const visible = top + baseH * scale > -180 && top < window.innerHeight + 180;
+      const visible = top + baseH * scale > -180 && top < vh + 180;
 
       if (!visible) {
-        outer.style.opacity = "0";
+        if (!wasOutOfView) {
+          outer.style.opacity = "0";
+          wasOutOfView = true;
+        }
       } else {
+        wasOutOfView = false;
         outer.style.opacity = "1";
         outer.style.transform = `translate3d(${left}px, ${top}px, 0) scale(${scale})`;
 
@@ -126,7 +146,7 @@ const PortraitJourney = ({ line1Ref, line2Ref }) => {
         lastScrollY = y;
         idleFrames = 0;
         rafRef.current = requestAnimationFrame(tick);
-      } else if (idleFrames < 8) {
+      } else if (idleFrames < 6) {
         idleFrames++;
         rafRef.current = requestAnimationFrame(tick);
       } else {
@@ -140,14 +160,20 @@ const PortraitJourney = ({ line1Ref, line2Ref }) => {
       }
     };
 
+    const onResize = () => {
+      measure();
+      wake();
+    };
+
+    measure();
     rafRef.current = requestAnimationFrame(tick);
     window.addEventListener("scroll", wake, { passive: true });
-    window.addEventListener("resize", wake, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
 
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       window.removeEventListener("scroll", wake);
-      window.removeEventListener("resize", wake);
+      window.removeEventListener("resize", onResize);
     };
   }, [shouldReduceMotion, line1Ref, line2Ref]);
 

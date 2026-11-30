@@ -51,10 +51,15 @@ const CodeGlyphBackground = () => {
     const dimBuffer = document.createElement("canvas");
     const brightBuffer = document.createElement("canvas");
     const spotLayer = document.createElement("canvas");
+    const hasHoverPointer =
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
     let width = 0;
     let height = 0;
     let dpr = 1;
+    let brightPainted = false;
     let pointer = { x: 0, y: 0, active: false };
     let smooth = { x: 0, y: 0, alpha: 0 };
     let rafId = null;
@@ -65,9 +70,8 @@ const CodeGlyphBackground = () => {
       bCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       bCtx.clearRect(0, 0, width, height);
 
-      const theme = document.documentElement.dataset.theme;
-      const rgb = theme === "light" ? "20, 20, 20" : "245, 244, 240";
-      bCtx.fillStyle = `rgba(${rgb}, ${alphaValue})`;
+      // Painted once in warm ivory; light mode inverts purely via GPU CSS filter with 0ms JS cost
+      bCtx.fillStyle = `rgba(245, 244, 240, ${alphaValue})`;
       const fontSize = width < 640 ? 9.5 : 10.5;
       const lineHeight = width < 640 ? 15 : 17;
       bCtx.font = `400 ${fontSize}px "JetBrains Mono", monospace`;
@@ -152,13 +156,16 @@ const CodeGlyphBackground = () => {
       canvas.style.height = `${height}px`;
       dimBuffer.width = pw;
       dimBuffer.height = ph;
-      brightBuffer.width = pw;
-      brightBuffer.height = ph;
-      spotLayer.width = pw;
-      spotLayer.height = ph;
+      brightPainted = false;
+
+      if (hasHoverPointer) {
+        brightBuffer.width = pw;
+        brightBuffer.height = ph;
+        spotLayer.width = pw;
+        spotLayer.height = ph;
+      }
 
       paintBuffer(dimBuffer, 0.042);
-      paintBuffer(brightBuffer, 0.28);
       draw();
     };
 
@@ -184,7 +191,11 @@ const CodeGlyphBackground = () => {
     };
 
     const onMove = (e) => {
-      if (shouldReduceMotion) return;
+      if (shouldReduceMotion || !hasHoverPointer) return;
+      if (!brightPainted) {
+        paintBuffer(brightBuffer, 0.28);
+        brightPainted = true;
+      }
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -199,21 +210,18 @@ const CodeGlyphBackground = () => {
       if (!rafId) rafId = requestAnimationFrame(tick);
     };
 
-    const obs = new MutationObserver(rebuild);
-    obs.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-
     rebuild();
     window.addEventListener("resize", rebuild, { passive: true });
-    window.addEventListener("pointermove", onMove, { passive: true });
+    if (hasHoverPointer) {
+      window.addEventListener("pointermove", onMove, { passive: true });
+    }
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
-      obs.disconnect();
       window.removeEventListener("resize", rebuild);
-      window.removeEventListener("pointermove", onMove);
+      if (hasHoverPointer) {
+        window.removeEventListener("pointermove", onMove);
+      }
     };
   }, [shouldReduceMotion]);
 
@@ -222,7 +230,7 @@ const CodeGlyphBackground = () => {
       className="pointer-events-none absolute inset-0 overflow-hidden select-none z-0"
       aria-hidden="true"
     >
-      <canvas ref={canvasRef} className="block w-full h-full" />
+      <canvas ref={canvasRef} className="code-glyph-canvas block w-full h-full" />
     </div>
   );
 };

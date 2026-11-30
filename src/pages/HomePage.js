@@ -20,13 +20,15 @@ const HomePage = memo(({ introDone = true }) => {
     if (prefersReduced) return undefined;
 
     const lenis = new Lenis({
-      duration: 1.2,
+      duration: 1.05,
+      lerp: 0.125,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
+      wheelMultiplier: 1.05,
       syncTouch: true,
-      syncTouchLerp: 0.085,
-      touchInertiaExponent: 1.55,
-      touchMultiplier: 1.15,
+      syncTouchLerp: 0.125,
+      touchInertiaExponent: 1.78,
+      touchMultiplier: 1.35,
     });
 
     window.__lenis = lenis;

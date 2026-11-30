@@ -109,8 +109,8 @@ const Experience = () => {
       const rect = box.getBoundingClientRect();
       const vh = window.innerHeight;
 
-      // Desktop horizontal SVG snake progress + tangent-aligned traveling bow arrow
-      if (path && svg) {
+      // Desktop horizontal SVG snake progress + tangent-aligned traveling bow arrow (skip on mobile)
+      if (path && svg && svg.offsetParent !== null) {
         const start = vh * 0.9;
         const end = vh * 0.25;
         const raw = (start - rect.top) / Math.max(120, start - end);
@@ -140,8 +140,8 @@ const Experience = () => {
         }
       }
 
-      // Mobile vertical timeline progress + downward traveling bow arrow
-      if (mobileLine && mobileRail) {
+      // Mobile vertical timeline progress + downward traveling bow arrow (skip on desktop)
+      if (mobileLine && mobileRail && mobileRail.offsetParent !== null) {
         const startY = vh * 0.76;
         const travelDist = Math.max(260, rect.height - vh * 0.18);
         const mobileRaw = (startY - rect.top) / travelDist;

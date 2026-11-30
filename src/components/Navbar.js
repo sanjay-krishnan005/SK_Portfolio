@@ -122,7 +122,9 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
   };
 
   const toggleTheme = (e) => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
+    const activeTheme =
+      document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    const nextTheme = activeTheme === "dark" ? "light" : "dark";
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const prefersReduced =
@@ -134,23 +136,39 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
       const rect = e?.currentTarget?.getBoundingClientRect();
       const x = rect ? Math.round(rect.left + rect.width / 2) : Math.round(vw / 2);
       const y = rect ? Math.round(rect.top + rect.height / 2) : 44;
-      const maxRadius = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y));
+      const maxRadius = Math.ceil(
+        Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y))
+      );
 
       const rootStyle = document.documentElement.style;
       rootStyle.setProperty("--theme-x", `${x}px`);
       rootStyle.setProperty("--theme-y", `${y}px`);
-      rootStyle.setProperty("--theme-r", `${Math.ceil(maxRadius)}px`);
+      rootStyle.setProperty("--theme-r", `${maxRadius}px`);
 
-      // Swap ONLY data-theme attribute inside View Transition (zero full-page React re-render lag)
-      document.documentElement.classList.add("theme-switching");
+      // Swap ONLY data-theme inside View Transition; zero extra classList invalidation or React re-render
       const transition = document.startViewTransition(() => {
         document.documentElement.dataset.theme = nextTheme;
       });
-      transition.ready.then(() => {
-        requestAnimationFrame(() => applyThemeUpdate(nextTheme));
-      });
+      transition.ready
+        .then(() => {
+          document.documentElement.animate(
+            {
+              clipPath: [
+                `circle(0px at ${x}px ${y}px)`,
+                `circle(${maxRadius}px at ${x}px ${y}px)`,
+              ],
+            },
+            {
+              duration: 620,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              pseudoElement: "::view-transition-new(root)",
+              fill: "both",
+            }
+          );
+        })
+        .catch(() => {});
       transition.finished.finally(() => {
-        document.documentElement.classList.remove("theme-switching");
+        applyThemeUpdate(nextTheme);
       });
     } else {
       applyThemeUpdate(nextTheme);
@@ -241,18 +259,8 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
               aria-label="Toggle color theme"
               className="w-8 h-8 rounded-full flex items-center justify-center text-[#bdbcb6] hover:text-white hover:bg-white/10 transition-transform active:scale-90"
             >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={theme}
-                  initial={{ rotate: -90, opacity: 0, scale: 0.7 }}
-                  animate={{ rotate: 0, opacity: 1, scale: 1 }}
-                  exit={{ rotate: 90, opacity: 0, scale: 0.7 }}
-                  transition={{ duration: 0.22 }}
-                  className="inline-flex items-center justify-center"
-                >
-                  {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                </motion.span>
-              </AnimatePresence>
+              <Sun className="w-4 h-4 theme-icon-sun" />
+              <Moon className="w-4 h-4 theme-icon-moon" />
             </button>
 
             <button
