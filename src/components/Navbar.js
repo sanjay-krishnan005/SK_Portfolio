@@ -44,6 +44,7 @@ const GravityText = ({ text, rowSeed = 0, noWrap = false }) => (
 const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDropping, setIsDropping] = useState(false);
+  const [mobileWave, setMobileWave] = useState(null);
   const [internalTheme, setInternalTheme] = useState(() => {
     try {
       return document.documentElement.dataset.theme === "light" ? "light" : "dark";
@@ -126,8 +127,45 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
       typeof window !== "undefined" &&
       window.matchMedia &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isMobileDevice =
+      vw < 768 ||
+      (typeof window !== "undefined" &&
+        window.matchMedia &&
+        window.matchMedia("(pointer: coarse)").matches);
 
-    if (typeof document.startViewTransition === "function" && !prefersReduced) {
+    if (prefersReduced) {
+      applyThemeUpdate(nextTheme);
+      return;
+    }
+
+    // Mobile: pure-GPU transform:scale circle at z-0 behind #main (never triggers ViewTransition clip-path stalls or * CSS selector storms)
+    if (isMobileDevice) {
+      if (mobileWave) return;
+      const targetScale = Math.ceil((maxRadius * 2.2) / 20);
+      const prevColor = activeTheme === "dark" ? "#171716" : "#f7f4f0";
+      const nextColor = nextTheme === "light" ? "#f7f4f0" : "#171716";
+      setMobileWave({ x, y, scale: targetScale, color: nextColor });
+
+      setTimeout(() => {
+        document.documentElement.style.backgroundColor = prevColor;
+        document.body.style.backgroundColor = prevColor;
+        document.documentElement.classList.add("theme-switching");
+        document.documentElement.dataset.theme = nextTheme;
+        requestAnimationFrame(() => {
+          document.documentElement.classList.remove("theme-switching");
+        });
+      }, 190);
+
+      setTimeout(() => {
+        document.documentElement.style.backgroundColor = "";
+        document.body.style.backgroundColor = "";
+        setMobileWave(null);
+        applyThemeUpdate(nextTheme);
+      }, 640);
+      return;
+    }
+
+    if (typeof document.startViewTransition === "function") {
       const rootStyle = document.documentElement.style;
       rootStyle.setProperty("--theme-x", `${x}px`);
       rootStyle.setProperty("--theme-y", `${y}px`);
@@ -197,6 +235,30 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
 
   return (
     <>
+      {mobileWave && (
+        <motion.div
+          aria-hidden="true"
+          initial={{ scale: 0.05 }}
+          animate={{ scale: mobileWave.scale }}
+          transition={{
+            duration: 0.62,
+            ease: [0.25, 0.78, 0.35, 1],
+          }}
+          style={{
+            position: "fixed",
+            left: `${mobileWave.x - 10}px`,
+            top: `${mobileWave.y - 10}px`,
+            width: "20px",
+            height: "20px",
+            borderRadius: "9999px",
+            backgroundColor: mobileWave.color,
+            zIndex: 0,
+            pointerEvents: "none",
+            willChange: "transform",
+          }}
+        />
+      )}
+
       <header className="fixed top-5 left-1/2 -translate-x-1/2 z-[100] w-[340px] max-w-[calc(100%-28px)]">
         <div className="bg-[#141414] text-[#f5f4f0] border border-white/15 rounded-[20px] h-[58px] px-4 flex items-center justify-between shadow-2xl shadow-black/40">
           <button
