@@ -34,7 +34,7 @@ const HeroAboutSection = ({ introDone = true }) => {
   }, []);
 
   return (
-    <section id="about" className="about-section relative bg-canvas text-ink">
+    <section id="about" className="about-section relative bg-transparent text-ink">
       <PortraitJourney line1Ref={line1Ref} line2Ref={line2Ref} />
 
       {/* ================================================================

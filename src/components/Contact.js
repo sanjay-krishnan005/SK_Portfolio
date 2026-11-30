@@ -140,7 +140,7 @@ const Contact = () => {
   };
 
   return (
-    <section id="contact" className="section-pad bg-canvas text-ink">
+    <section id="contact" className="section-pad bg-transparent text-ink">
       <div className="wrap">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
           {/* Left Column: Editorial Opening & Direct Channels */}

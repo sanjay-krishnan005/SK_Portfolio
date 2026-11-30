@@ -33,7 +33,7 @@ const Achievements = () => {
   return (
     <section
       id="achievements"
-      className="section-pad bg-canvas text-ink overflow-x-hidden md:overflow-visible"
+      className="section-pad bg-transparent text-ink overflow-x-hidden md:overflow-visible"
     >
       <div className="wrap space-y-16">
         <div>

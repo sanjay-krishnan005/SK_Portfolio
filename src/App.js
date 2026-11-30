@@ -29,7 +29,7 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
-        <div className="App min-h-[100svh] bg-canvas text-ink selection:bg-ink selection:text-canvas">
+        <div className="App relative min-h-[100svh] text-ink selection:bg-ink selection:text-canvas">
           {!isWorldRoute && <IntroCurtain onComplete={handleIntroComplete} />}
           <Navbar />
           <Routes>

@@ -39,7 +39,7 @@ const Services = () => {
   const ActiveIcon = activeTrack.icon;
 
   return (
-    <section id="services" className="section-pad bg-canvas text-ink">
+    <section id="services" className="section-pad bg-transparent text-ink">
       <div className="wrap">
         <ScrollReveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 sm:mb-12">
           <div>

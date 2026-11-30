@@ -151,25 +151,32 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
       return;
     }
 
-    // Mobile GPU 60fps Circle Reveal: pure transform:scale3d wash avoids ViewTransition bitmap stalls
+    // Mobile GPU 60fps Background Circle Reveal: expands at z-0 behind #main text, glyphs & cards
     if (isMobileDevice) {
       if (mobileWave) return;
-      const targetScale = Math.ceil((maxRadius * 2.15) / 20);
+      const targetScale = Math.ceil((maxRadius * 2.2) / 20);
+      const prevColor = theme === "dark" ? "#171716" : "#f7f4f0";
       const nextColor = nextTheme === "light" ? "#f7f4f0" : "#171716";
-      setMobileWave({ x, y, scale: targetScale, color: nextColor, fading: false });
+      setMobileWave({ x, y, scale: targetScale, color: nextColor });
 
+      // Keep root html/body pinned to prevColor outside the wave while ink & cards fade smoothly mid-sweep
       setTimeout(() => {
-        document.documentElement.classList.add("theme-switching");
+        document.documentElement.style.backgroundColor = prevColor;
+        document.body.style.backgroundColor = prevColor;
+        document.documentElement.classList.add("theme-mobile-fade");
         applyThemeUpdate(nextTheme);
-        requestAnimationFrame(() => {
-          document.documentElement.classList.remove("theme-switching");
-          setMobileWave((cur) => (cur ? { ...cur, fading: true } : null));
-        });
-      }, 390);
+      }, 170);
+
+      // Once z-0 circle fills viewport behind content, release root backdrop cleanly to var(--sc-canvas)
+      setTimeout(() => {
+        document.documentElement.style.backgroundColor = "";
+        document.body.style.backgroundColor = "";
+        setMobileWave(null);
+      }, 610);
 
       setTimeout(() => {
-        setMobileWave(null);
-      }, 590);
+        document.documentElement.classList.remove("theme-mobile-fade");
+      }, 660);
       return;
     }
 
@@ -243,18 +250,15 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
 
   return (
     <>
-      {/* Mobile 60fps Pure-GPU Transform Circle Theme Reveal */}
+      {/* Mobile 60fps Pure-GPU Circle Theme Reveal (z-0: sweeps cleanly behind content) */}
       {mobileWave && (
         <motion.div
           aria-hidden="true"
-          initial={{ scale: 0.05, opacity: 1 }}
-          animate={{
-            scale: mobileWave.scale,
-            opacity: mobileWave.fading ? 0 : 1,
-          }}
+          initial={{ scale: 0.05 }}
+          animate={{ scale: mobileWave.scale }}
           transition={{
-            scale: { duration: 0.42, ease: [0.32, 0.72, 0, 1] },
-            opacity: { duration: 0.18, ease: "easeOut" },
+            duration: 0.56,
+            ease: [0.22, 1, 0.36, 1],
           }}
           style={{
             position: "fixed",
@@ -264,9 +268,9 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
             height: "20px",
             borderRadius: "9999px",
             backgroundColor: mobileWave.color,
-            zIndex: 95,
+            zIndex: 0,
             pointerEvents: "none",
-            willChange: "transform, opacity",
+            willChange: "transform",
           }}
         />
       )}

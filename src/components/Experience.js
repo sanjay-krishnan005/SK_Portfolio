@@ -177,7 +177,7 @@ const Experience = () => {
     "M 135 19 C 286 19, 286 115, 438 115 C 590 115, 590 35, 742 35 C 893 35, 893 115, 1045 115";
 
   return (
-    <section id="experience" className="section-pad bg-canvas text-ink">
+    <section id="experience" className="section-pad bg-transparent text-ink">
       <div className="wrap">
         <ScrollReveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14 md:mb-16">
           <div>

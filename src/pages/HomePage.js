@@ -25,10 +25,7 @@ const HomePage = memo(({ introDone = true }) => {
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
       wheelMultiplier: 1.05,
-      syncTouch: true,
-      syncTouchLerp: 0.125,
-      touchInertiaExponent: 1.78,
-      touchMultiplier: 1.35,
+      syncTouch: false,
     });
 
     window.__lenis = lenis;
@@ -50,7 +47,7 @@ const HomePage = memo(({ introDone = true }) => {
   }, []);
 
   return (
-    <main id="main" className="bg-canvas text-ink">
+    <main id="main" className="relative z-[1] bg-transparent text-ink">
       <HeroAboutSection introDone={introDone} />
       <Skills />
       <Projects />

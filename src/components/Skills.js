@@ -70,7 +70,7 @@ const Skills = () => {
   const activeItems = SkillsData.filter((s) => activeGroup.categories.includes(s.category));
 
   return (
-    <section id="skills" className="section-pad bg-canvas text-ink">
+    <section id="skills" className="section-pad bg-transparent text-ink">
       <div className="wrap">
         <ScrollReveal className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-10 md:mb-16">
           <div>

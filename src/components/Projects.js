@@ -60,7 +60,7 @@ const Projects = () => {
     <section
       id="projects"
       ref={sectionRef}
-      className="section-pad bg-canvas text-ink overflow-x-hidden sm:overflow-visible"
+      className="section-pad bg-transparent text-ink overflow-x-hidden sm:overflow-visible"
     >
       <div className="wrap">
         <ScrollReveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-6">

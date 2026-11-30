@@ -1,6 +1,5 @@
 .App {
   min-height: 100svh;
-  background-color: var(--sc-canvas);
   color: var(--sc-ink);
   overflow-x: clip;
 }

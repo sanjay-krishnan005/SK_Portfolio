@@ -61,6 +61,13 @@ html.lenis body {
   overflow: hidden;
 }
 
+html.theme-mobile-fade #main,
+html.theme-mobile-fade #main * {
+  transition-property: color, background-color, border-color, fill, stroke, filter;
+  transition-duration: 0.32s;
+  transition-timing-function: ease;
+}
+
 html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {
