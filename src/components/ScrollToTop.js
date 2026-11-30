@@ -13,12 +13,20 @@ const ScrollToTopButton = () => {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  const scrollTop = () => {
+    if (window.__lenis) {
+      window.__lenis.scrollTo(0, { duration: 1.05 });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
   return (
     <AnimatePresence>
       {showButton && (
         <motion.button
           type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          onClick={scrollTop}
           initial={{ opacity: 0, scale: 0.85, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.85, y: 10 }}

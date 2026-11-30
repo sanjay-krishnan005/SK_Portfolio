@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect } from "react";
+import Lenis from "lenis";
 import HeroAboutSection from "../components/HeroAboutSection";
 import Skills from "../components/Skills";
 import Projects from "../components/Projects";
@@ -10,6 +11,39 @@ import Footer from "../components/Footer";
 import ScrollToTopButton from "../components/ScrollToTop";
 
 const HomePage = ({ introDone = true }) => {
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReduced) return undefined;
+
+    const lenis = new Lenis({
+      duration: 1.15,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      touchMultiplier: 1.35,
+    });
+
+    window.__lenis = lenis;
+    let rafId;
+
+    const raf = (time) => {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
+    };
+    rafId = requestAnimationFrame(raf);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      lenis.destroy();
+      if (window.__lenis === lenis) {
+        delete window.__lenis;
+      }
+    };
+  }, []);
+
   return (
     <main id="main" className="bg-canvas text-ink">
       <HeroAboutSection introDone={introDone} />

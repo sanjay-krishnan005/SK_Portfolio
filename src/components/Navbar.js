@@ -12,10 +12,18 @@ import { EDITORIAL_EASE } from "./motion/MotionPrimitives";
 const GRAVITY_EASE = [0.55, 0, 1, 0.45];
 
 /**
- * Splits a navigation label into animated characters that fall with gravity + rotation
- * when the user clicks a menu link or closes the drawer.
+ * Renders lightweight single-node text during opening/idle for 60fps performance,
+ * and switches cleanly to per-character falling gravity fragments on close.
  */
 const GravityText = ({ text, isDropping, rowSeed = 0, noWrap = false }) => {
+  if (!isDropping) {
+    return (
+      <span className={noWrap ? "inline-block whitespace-nowrap" : "inline-block"}>
+        {text}
+      </span>
+    );
+  }
+
   return (
     <span
       className={noWrap ? "inline-flex whitespace-nowrap" : "inline-flex flex-wrap"}
@@ -32,21 +40,14 @@ const GravityText = ({ text, isDropping, rowSeed = 0, noWrap = false }) => {
             key={idx}
             aria-hidden="true"
             className="inline-block will-change-transform"
-            animate={
-              isDropping
-                ? {
-                    y: 440 + (idx % 3) * 45,
-                    x: xDrift,
-                    rotate: rotAngle,
-                    opacity: 0,
-                  }
-                : { y: 0, x: 0, rotate: 0, opacity: 1 }
-            }
-            transition={
-              isDropping
-                ? { duration: 0.46, delay: dropDelay, ease: GRAVITY_EASE }
-                : { duration: 0.25, ease: EDITORIAL_EASE }
-            }
+            initial={{ y: 0, x: 0, rotate: 0, opacity: 1 }}
+            animate={{
+              y: 440 + (idx % 3) * 45,
+              x: xDrift,
+              rotate: rotAngle,
+              opacity: 0,
+            }}
+            transition={{ duration: 0.46, delay: dropDelay, ease: GRAVITY_EASE }}
           >
             {char === " " ? "\u00A0" : char}
           </motion.span>
@@ -85,9 +86,13 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
     if (isDropping) return;
     setIsDropping(true);
     setTimeout(() => {
+      document.body.style.overflow = "";
+      window.__lenis?.start();
       setIsMenuOpen(false);
       setIsDropping(false);
-      if (afterClose) afterClose();
+      if (afterClose) {
+        requestAnimationFrame(() => afterClose());
+      }
     }, 440);
   };
 
@@ -97,9 +102,11 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
       if (e.key === "Escape") closeWithDrop();
     };
     document.body.style.overflow = "hidden";
+    window.__lenis?.stop();
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = "";
+      window.__lenis?.start();
       window.removeEventListener("keydown", onKeyDown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -116,26 +123,34 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
 
   const toggleTheme = (e) => {
     const nextTheme = theme === "dark" ? "light" : "dark";
-    const rect = e?.currentTarget?.getBoundingClientRect();
-    const x = rect ? Math.round(rect.left + rect.width / 2) : Math.round(window.innerWidth / 2);
-    const y = rect ? Math.round(rect.top + rect.height / 2) : 44;
-
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const maxRadius = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y));
-
-    const rootStyle = document.documentElement.style;
-    rootStyle.setProperty("--theme-x", `${x}px`);
-    rootStyle.setProperty("--theme-y", `${y}px`);
-    rootStyle.setProperty("--theme-r", `${Math.ceil(maxRadius)}px`);
-
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isMobileDevice =
+      vw < 768 ||
+      (typeof window !== "undefined" &&
+        window.matchMedia &&
+        window.matchMedia("(pointer: coarse)").matches);
 
-    if (typeof document.startViewTransition === "function" && !prefersReduced) {
-      // Freeze inner CSS transitions only while View Transition captures clean snapshots
+    // On mobile, skip full-screen dual-bitmap View Transition clip-path to avoid GPU fill lag
+    if (
+      !isMobileDevice &&
+      typeof document.startViewTransition === "function" &&
+      !prefersReduced
+    ) {
+      const rect = e?.currentTarget?.getBoundingClientRect();
+      const x = rect ? Math.round(rect.left + rect.width / 2) : Math.round(vw / 2);
+      const y = rect ? Math.round(rect.top + rect.height / 2) : 44;
+      const maxRadius = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y));
+
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty("--theme-x", `${x}px`);
+      rootStyle.setProperty("--theme-y", `${y}px`);
+      rootStyle.setProperty("--theme-r", `${Math.ceil(maxRadius)}px`);
+
       document.documentElement.classList.add("theme-switching");
       const transition = document.startViewTransition(() => {
         flushSync(() => {
@@ -146,7 +161,28 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
         document.documentElement.classList.remove("theme-switching");
       });
     } else {
+      document.documentElement.classList.add("theme-mobile-fade");
       applyThemeUpdate(nextTheme);
+      setTimeout(() => {
+        document.documentElement.classList.remove("theme-mobile-fade");
+      }, 240);
+    }
+  };
+
+  const scrollToSection = (sectionId) => {
+    document.body.style.overflow = "";
+    const targetEl = document.getElementById(sectionId);
+    if (window.__lenis && targetEl) {
+      window.__lenis.start();
+      window.__lenis.scrollTo(targetEl, { offset: -95, duration: 1.05, force: true });
+    } else if (targetEl) {
+      targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      scroller.scrollTo(sectionId, {
+        smooth: true,
+        duration: 700,
+        offset: -95,
+      });
     }
   };
 
@@ -159,19 +195,9 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
 
       if (location.pathname !== "/") {
         navigate("/");
-        setTimeout(() => {
-          scroller.scrollTo(item.link, {
-            smooth: true,
-            duration: 700,
-            offset: -95,
-          });
-        }, 100);
+        setTimeout(() => scrollToSection(item.link), 120);
       } else {
-        scroller.scrollTo(item.link, {
-          smooth: true,
-          duration: 700,
-          offset: -95,
-        });
+        scrollToSection(item.link);
       }
     });
   };
@@ -180,6 +206,8 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
     if (isMenuOpen) closeWithDrop();
     if (location.pathname !== "/") {
       navigate("/");
+    } else if (window.__lenis) {
+      window.__lenis.scrollTo(0, { duration: 1.0 });
     } else {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -256,28 +284,33 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
         </div>
       </header>
 
-      {/* Architectural Navigation Overlay Drawer with Gravity Drop Exit */}
+      {/* Architectural Navigation Overlay Drawer with Masked Unfold + Gravity Drop Exit */}
       <AnimatePresence>
         {isMenuOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.22 }}
+            transition={{ duration: 0.34, ease: EDITORIAL_EASE }}
             onClick={() => closeWithDrop()}
             className="fixed inset-0 z-[180] bg-black/65 p-3 sm:p-6 flex justify-end items-start"
           >
             <motion.nav
               aria-label="Site navigation"
-              initial={{ opacity: 0, x: 28, scale: 0.98 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 20, scale: 0.98 }}
-              transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
+              initial={{ clipPath: "inset(0% 0% 100% 0% round 24px)", y: -12, opacity: 0.85 }}
+              animate={{ clipPath: "inset(0% 0% 0% 0% round 24px)", y: 0, opacity: 1 }}
+              exit={{ clipPath: "inset(0% 0% 100% 0% round 24px)", y: -8, opacity: 0.7 }}
+              transition={{ duration: 0.5, ease: EDITORIAL_EASE }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[600px] max-h-[calc(100svh-24px)] sm:max-h-[calc(100svh-48px)] rounded-3xl bg-[#f7f4f0] border border-[#deddd8] text-[#141414] p-6 sm:p-10 flex flex-col justify-between shadow-2xl overflow-hidden"
+              className="w-full max-w-[600px] max-h-[calc(100svh-24px)] sm:max-h-[calc(100svh-48px)] rounded-3xl bg-[#f7f4f0] border border-[#deddd8] text-[#141414] p-6 sm:p-10 flex flex-col justify-between shadow-2xl overflow-hidden will-change-transform"
             >
               {/* Top Close Bar */}
-              <div className="flex items-center justify-between gap-4 pb-4 border-b border-black/10">
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.14, duration: 0.38, ease: EDITORIAL_EASE }}
+                className="flex items-center justify-between gap-4 pb-4 border-b border-black/10"
+              >
                 <span className="font-mono text-xs uppercase tracking-widest text-[#5b5a57]">
                   {ProfileData.name}
                 </span>
@@ -285,7 +318,7 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
                   type="button"
                   onClick={() => closeWithDrop()}
                   aria-label="Close navigation menu"
-                  className="inline-flex items-center gap-3 text-base font-medium leading-none group"
+                  className="inline-flex items-center gap-3 text-base font-medium leading-none group cursor-pointer"
                 >
                   <span className="inline-flex items-center leading-none">
                     <GravityText text="close" isDropping={isDropping} rowSeed={0} noWrap />
@@ -294,43 +327,51 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
                     <X className="w-4 h-4" />
                   </span>
                 </button>
-              </div>
+              </motion.div>
 
               {/* Primary + Secondary Links */}
               <div className="py-6 sm:py-8 flex flex-col gap-7 overflow-hidden">
                 <div className="flex flex-col items-start gap-1">
                   {Navlinks.primary.map((item, idx) => (
-                    <motion.button
-                      key={item.title}
-                      type="button"
-                      initial={{ opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        delay: 0.04 + idx * 0.05,
-                        duration: 0.35,
-                        ease: EDITORIAL_EASE,
-                      }}
-                      onClick={() => handleNavClick(item)}
-                      className="font-display text-4xl sm:text-6xl font-semibold tracking-[-0.04em] leading-[1.08] text-left hover:translate-x-2 transition-transform"
-                    >
-                      <GravityText
-                        text={item.title}
-                        isDropping={isDropping}
-                        rowSeed={idx + 1}
-                        noWrap
-                      />
-                    </motion.button>
+                    <div key={item.title} className="overflow-hidden">
+                      <motion.button
+                        type="button"
+                        initial={{ y: "110%", opacity: 0 }}
+                        animate={{ y: "0%", opacity: 1 }}
+                        transition={{
+                          delay: 0.14 + idx * 0.065,
+                          duration: 0.48,
+                          ease: EDITORIAL_EASE,
+                        }}
+                        onClick={() => handleNavClick(item)}
+                        className="font-display text-4xl sm:text-6xl font-semibold tracking-[-0.04em] leading-[1.08] text-left hover:translate-x-2 transition-transform cursor-pointer block"
+                      >
+                        <GravityText
+                          text={item.title}
+                          isDropping={isDropping}
+                          rowSeed={idx + 1}
+                          noWrap
+                        />
+                      </motion.button>
+                    </div>
                   ))}
                 </div>
 
-                {/* Clean 2-column aligned secondary grid with no erratic line wraps */}
+                {/* Clean 2-column aligned secondary grid with smooth staggered entry */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2.5 pt-5 border-t border-black/10">
                   {Navlinks.secondary.map((item, idx) => (
-                    <button
+                    <motion.button
                       key={item.title}
                       type="button"
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        delay: 0.28 + idx * 0.04,
+                        duration: 0.4,
+                        ease: EDITORIAL_EASE,
+                      }}
                       onClick={() => handleNavClick(item)}
-                      className={`text-left py-1 text-sm sm:text-[15px] font-medium flex items-center justify-between gap-2 hover:underline underline-offset-4 ${
+                      className={`text-left py-1 text-sm sm:text-[15px] font-medium flex items-center justify-between gap-2 hover:underline underline-offset-4 cursor-pointer ${
                         item.type === "route" ? "text-[#141414] font-semibold" : "text-[#4a4945]"
                       }`}
                     >
@@ -343,13 +384,18 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
                       {item.type === "route" && !isDropping && (
                         <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-75" />
                       )}
-                    </button>
+                    </motion.button>
                   ))}
                 </div>
               </div>
 
               {/* Footer Contact & Resume */}
-              <div className="pt-5 border-t border-black/10 flex flex-wrap items-center justify-between gap-4">
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.36, duration: 0.42, ease: EDITORIAL_EASE }}
+                className="pt-5 border-t border-black/10 flex flex-wrap items-center justify-between gap-4"
+              >
                 <a
                   href={`mailto:${ContactData.email}`}
                   className="text-xs sm:text-sm font-medium hover:underline underline-offset-4 break-all"
@@ -369,7 +415,7 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
                   <FileText className="w-3.5 h-3.5" />
                   <span>Resume PDF</span>
                 </a>
-              </div>
+              </motion.div>
             </motion.nav>
           </motion.div>
         )}

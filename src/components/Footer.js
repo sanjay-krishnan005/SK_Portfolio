@@ -10,7 +10,12 @@ const Footer = () => {
   const currentYear = new Date().getFullYear();
 
   const scrollTo = (target) => {
-    scroller.scrollTo(target, { smooth: true, duration: 700, offset: -95 });
+    const el = document.getElementById(target);
+    if (window.__lenis && el) {
+      window.__lenis.scrollTo(el, { offset: -95, duration: 1.05 });
+    } else {
+      scroller.scrollTo(target, { smooth: true, duration: 700, offset: -95 });
+    }
   };
 
   return (

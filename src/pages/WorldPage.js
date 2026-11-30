@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import * as THREE from "three";
 import { AnimatePresence } from "framer-motion";
 import {
@@ -94,9 +94,10 @@ const WorldPage = () => {
     w: typeof window !== "undefined" ? window.innerWidth : 1280,
     h: typeof window !== "undefined" ? window.innerHeight : 720,
   }));
-  const [forceLandscape, setForceLandscape] = useState(true);
+  const [forceLandscape, setForceLandscape] = useState(false);
   const isPortraitMobile = viewport.w < 960 && viewport.h > viewport.w;
   const isRotatedStage = isPortraitMobile && forceLandscape;
+  const isCompactLandscape = isRotatedStage || (viewport.w < 960 && viewport.h <= 520);
   const rotatedRef = useRef(isRotatedStage);
   rotatedRef.current = isRotatedStage;
   const stageSizeRef = useRef({
@@ -138,7 +139,13 @@ const WorldPage = () => {
   const pointerDragRef = useRef({ active: false, lastX: 0, lastY: 0 });
 
   // Game UI State
-  const [phase, setPhase] = useState("intro"); // "intro" | "playing"
+  const [phase, setPhase] = useState(() =>
+    typeof window !== "undefined" &&
+    window.innerWidth < 960 &&
+    window.innerHeight > window.innerWidth
+      ? "tiltConfirm"
+      : "intro"
+  ); // "tiltConfirm" | "intro" | "playing"
   const [autopilot, setAutopilot] = useState(false);
   const [webglError, setWebglError] = useState(false);
   const [theme, setTheme] = useState(() =>
@@ -744,25 +751,71 @@ const WorldPage = () => {
     renderer.setSize(sw, sh);
   }, [isRotatedStage, viewport.w, viewport.h]);
 
+  const exitFullscreenAndUnlock = useCallback(() => {
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+      if (window.screen?.orientation?.unlock) {
+        window.screen.orientation.unlock();
+      }
+    } catch {
+      // Ignore fullscreen/orientation unlock errors
+    }
+  }, []);
+
+  // Ensure leaving /world cleanly restores portrait orientation & exits fullscreen
+  useEffect(() => {
+    return () => {
+      exitFullscreenAndUnlock();
+    };
+  }, [exitFullscreenAndUnlock]);
+
+  const handleExitWorld = useCallback(() => {
+    setForceLandscape(false);
+    exitFullscreenAndUnlock();
+    navigate("/");
+  }, [exitFullscreenAndUnlock, navigate]);
+
+  const handleConfirmTilt = useCallback(async (acceptLandscape) => {
+    if (acceptLandscape) {
+      setForceLandscape(true);
+      try {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        if (window.screen?.orientation?.lock) {
+          await window.screen.orientation.lock("landscape");
+        }
+      } catch {
+        // Fallback rotated widescreen stage handles locked/iOS browsers cleanly
+      }
+    } else {
+      setForceLandscape(false);
+    }
+    setPhase("intro");
+  }, []);
+
   const enterAdventure = useCallback(
     async (withAuto) => {
       setPhase("playing");
       if (withAuto) setAutopilot(true);
-      // Attempt native fullscreen + landscape lock on mobile browsers that support it
-      if (viewport.w < 960 && viewport.h > viewport.w) {
+      if (isPortraitMobile && forceLandscape) {
         try {
-          if (document.documentElement.requestFullscreen) {
+          if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
             await document.documentElement.requestFullscreen();
           }
           if (window.screen?.orientation?.lock) {
             await window.screen.orientation.lock("landscape");
           }
         } catch {
-          // Graceful fallback: CSS 90deg rotated widescreen stage handles iOS/locked devices
+          // Graceful fallback: CSS 90deg rotated widescreen stage already active
         }
       }
     },
-    [viewport.w, viewport.h]
+    [isPortraitMobile, forceLandscape]
   );
 
   // Camera Mouse/Touch Orbit Handlers on 3D Viewport
@@ -841,74 +894,107 @@ const WorldPage = () => {
           <p className="text-sm text-ink-soft max-w-md">
             Your current browser context blocked 3D WebGL rendering. Return to the main editorial portfolio below.
           </p>
-          <Link to="/" className="px-5 py-2.5 rounded-lg bg-accent text-accent-ink text-xs font-semibold">
+          <button
+            type="button"
+            onClick={handleExitWorld}
+            className="px-5 py-2.5 rounded-lg bg-accent text-accent-ink text-xs font-semibold cursor-pointer"
+          >
             Return to Portfolio
-          </Link>
+          </button>
         </div>
       )}
 
       {/* ================================================================
           TOP BOTW HUD + LIVE CIRCULAR RADAR MINIMAP
          ================================================================ */}
-      <header className="fixed top-3 inset-x-3 sm:top-4 sm:inset-x-5 z-30 flex items-start justify-between gap-2 pointer-events-none">
+      <header
+        className={`fixed z-30 flex items-start justify-between gap-2 pointer-events-none ${
+          isCompactLandscape ? "top-2 inset-x-2.5" : "top-3 inset-x-3 sm:top-4 sm:inset-x-5"
+        }`}
+      >
         {/* Top-Left Player Bar + Biome Banner */}
-        <div className="flex flex-col gap-2 max-w-[260px] sm:max-w-sm">
-          <div className="pointer-events-auto flex items-center gap-2 sm:gap-3 bg-surface border border-line-strong rounded-2xl px-3 py-2 shadow-xl">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink hover:opacity-75"
+        <div className={`flex flex-col ${isCompactLandscape ? "gap-1.5 max-w-[240px]" : "gap-2 max-w-[260px] sm:max-w-sm"}`}>
+          <div
+            className={`pointer-events-auto flex items-center bg-surface border border-line-strong rounded-2xl shadow-xl ${
+              isCompactLandscape ? "gap-2 px-2.5 py-1" : "gap-2 sm:gap-3 px-3 py-2"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={handleExitWorld}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-ink hover:opacity-75 cursor-pointer"
+              aria-label="Exit to Portfolio"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Portfolio</span>
-            </Link>
-            <span className="h-4 w-px bg-line" />
-            <span className="px-2 py-0.5 rounded bg-accent text-accent-ink font-mono text-[11px] font-bold">
+              <span className={isCompactLandscape ? "inline" : "hidden sm:inline"}>
+                {isCompactLandscape ? "Exit" : "Portfolio"}
+              </span>
+            </button>
+            <span className="h-3.5 w-px bg-line" />
+            <span className="px-1.5 py-0.5 rounded bg-accent text-accent-ink font-mono text-[10px] font-bold">
               LV.{level}
             </span>
-            <div className="w-12 sm:w-20 h-2 rounded-full bg-canvas border border-line overflow-hidden">
+            <div className="w-10 sm:w-16 h-1.5 rounded-full bg-canvas border border-line overflow-hidden">
               <div
                 className="h-full bg-emerald-400 transition-all duration-300"
                 style={{ width: `${xpInLevel}%` }}
               />
             </div>
             <span className="font-mono text-[10px] text-ink-soft">
-              {inspectedProjects.size}/12 &middot; {defeatedBosses.size}/3
+              {inspectedProjects.size}/12
             </span>
           </div>
 
-          {phase === "playing" && (
-            <div className="pointer-events-none bg-surface border border-line-strong rounded-2xl px-3.5 py-2.5 shadow-lg">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-ink-soft block">
-                Region 0{currentBiome.index} &middot; {currentBiome.era}
-              </span>
-              <h2 className="font-display text-sm sm:text-base font-bold text-ink m-0">
-                {currentBiome.title}
-              </h2>
-              <p className="text-[11px] text-emerald-500 font-medium m-0 mt-0.5 leading-snug">
-                {currentBiome.questHint}
-              </p>
-            </div>
-          )}
+          {phase === "playing" &&
+            (isCompactLandscape ? (
+              <div className="pointer-events-none bg-surface/90 border border-line rounded-xl px-2.5 py-1 shadow">
+                <span className="font-mono text-[10px] font-semibold text-ink block truncate">
+                  0{currentBiome.index} &middot; {currentBiome.shortLabel}: {currentBiome.landmark}
+                </span>
+              </div>
+            ) : (
+              <div className="pointer-events-none bg-surface border border-line-strong rounded-2xl px-3.5 py-2.5 shadow-lg">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-ink-soft block">
+                  Region 0{currentBiome.index} &middot; {currentBiome.era}
+                </span>
+                <h2 className="font-display text-sm sm:text-base font-bold text-ink m-0">
+                  {currentBiome.title}
+                </h2>
+                <p className="text-[11px] text-emerald-500 font-medium m-0 mt-0.5 leading-snug">
+                  {currentBiome.questHint}
+                </p>
+              </div>
+            ))}
         </div>
 
         {/* Top-Right Action Bar + BotW Circular Radar Minimap */}
-        <div className="flex flex-col items-end gap-2">
-          <div className="pointer-events-auto flex items-center gap-1.5 bg-surface border border-line-strong rounded-2xl p-1.5 shadow-xl">
+        <div className="flex flex-col items-end gap-1.5">
+          <div
+            className={`pointer-events-auto flex items-center gap-1 bg-surface border border-line-strong rounded-2xl shadow-xl ${
+              isCompactLandscape ? "p-1" : "p-1.5 gap-1.5"
+            }`}
+          >
             <button
               type="button"
               onClick={() => handleOpenProject(ProjectsData[0])}
-              className="px-2.5 py-1.5 rounded-xl bg-canvas border border-line text-xs font-medium text-ink hover:border-line-strong inline-flex items-center gap-1.5 cursor-pointer"
+              className={`rounded-xl bg-canvas border border-line font-medium text-ink hover:border-line-strong inline-flex items-center gap-1 cursor-pointer ${
+                isCompactLandscape ? "px-2 py-1 text-[11px]" : "px-2.5 py-1.5 text-xs gap-1.5"
+              }`}
             >
               <FolderGit2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">All 12 Projects</span>
+              <span className={isCompactLandscape ? "inline" : "hidden sm:inline"}>
+                {isCompactLandscape ? "12" : "All 12 Projects"}
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setShowStats(true)}
-              className="px-2.5 py-1.5 rounded-xl bg-canvas border border-line text-xs font-medium text-ink hover:border-line-strong inline-flex items-center gap-1.5 cursor-pointer"
+              className={`rounded-xl bg-canvas border border-line font-medium text-ink hover:border-line-strong inline-flex items-center gap-1 cursor-pointer ${
+                isCompactLandscape ? "px-2 py-1 text-[11px]" : "px-2.5 py-1.5 text-xs gap-1.5"
+              }`}
             >
               <User className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Stats</span>
+              <span className="hidden md:inline">Stats</span>
             </button>
             <button
               type="button"
@@ -916,7 +1002,9 @@ const WorldPage = () => {
                 setPhase("playing");
                 setAutopilot((a) => !a);
               }}
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
+              className={`rounded-xl border font-medium inline-flex items-center gap-1 cursor-pointer ${
+                isCompactLandscape ? "px-2 py-1 text-[11px]" : "px-2.5 py-1.5 text-xs"
+              } ${
                 autopilot
                   ? "bg-accent text-accent-ink border-accent"
                   : "bg-canvas text-ink border-line"
@@ -930,26 +1018,38 @@ const WorldPage = () => {
               type="button"
               onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
               aria-label="Toggle sky atmosphere"
-              className="w-8 h-8 rounded-xl bg-canvas border border-line flex items-center justify-center text-ink cursor-pointer"
+              className={`${
+                isCompactLandscape ? "w-7 h-7" : "w-8 h-8"
+              } rounded-xl bg-canvas border border-line flex items-center justify-center text-ink cursor-pointer`}
             >
-              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {theme === "dark" ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </button>
             {isPortraitMobile && (
               <button
                 type="button"
-                onClick={() => setForceLandscape((v) => !v)}
+                onClick={() => {
+                  const next = !forceLandscape;
+                  setForceLandscape(next);
+                  if (!next) exitFullscreenAndUnlock();
+                }}
                 aria-label="Toggle landscape rotation"
-                title="Toggle Landscape Rotation"
-                className="w-8 h-8 rounded-xl bg-canvas border border-line flex items-center justify-center text-ink cursor-pointer"
+                title="Exit / Toggle Landscape Mode"
+                className={`${
+                  isCompactLandscape ? "w-7 h-7" : "w-8 h-8"
+                } rounded-xl bg-canvas border border-line flex items-center justify-center text-ink cursor-pointer`}
               >
-                <RotateCw className="w-4 h-4" />
+                <RotateCw className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          {/* Circular Sheikah-Style Minimap Radar */}
+          {/* Circular Sheikah-Style Minimap Radar (Compact 64px in Mobile Landscape) */}
           {phase === "playing" && (
-            <div className="hidden sm:block pointer-events-auto relative w-32 h-32 rounded-full bg-surface border-2 border-line-strong shadow-xl overflow-hidden">
+            <div
+              className={`hidden sm:block pointer-events-auto relative rounded-full bg-surface border-2 border-line-strong shadow-xl overflow-hidden ${
+                isCompactLandscape ? "w-16 h-16" : "w-32 h-32"
+              }`}
+            >
               <svg
                 viewBox={`${-WORLD_HALF} ${-WORLD_HALF} ${WORLD_HALF * 2} ${WORLD_HALF * 2}`}
                 className="w-full h-full opacity-55"
@@ -1010,17 +1110,21 @@ const WorldPage = () => {
 
       {/* Horizon Endgame Guild Completion Banner */}
       {horizonReached && phase === "playing" && (
-        <div className="fixed top-20 right-3 sm:top-52 sm:right-5 z-20 max-w-xs bg-surface border border-line-strong rounded-2xl p-4 shadow-2xl space-y-2.5">
+        <div
+          className={`fixed z-20 max-w-xs bg-surface border border-line-strong rounded-2xl p-3.5 shadow-2xl space-y-2 ${
+            isCompactLandscape ? "top-14 left-2.5" : "top-20 right-3 sm:top-52 sm:right-5"
+          }`}
+        >
           <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-emerald-400">
             <Sparkles className="w-3.5 h-3.5" /> Horizon Summit
           </span>
-          <h3 className="font-display text-sm sm:text-base font-bold text-ink m-0">
+          <h3 className="font-display text-sm font-bold text-ink m-0">
             AI Engineer &amp; Developer Continues...
           </h3>
           <div className="flex flex-wrap gap-2 pt-1">
             <button
               type="button"
-              onClick={() => navigate("/")}
+              onClick={handleExitWorld}
               className="px-3 py-1.5 rounded-lg bg-accent text-accent-ink text-[11px] font-semibold cursor-pointer"
             >
               Back to Portfolio
@@ -1044,47 +1148,102 @@ const WorldPage = () => {
       )}
 
       {/* ================================================================
+          MOBILE TILT CONFIRMATION PROMPT
+         ================================================================ */}
+      {phase === "tiltConfirm" && !webglError && (
+        <div className="fixed inset-0 z-50 bg-black/70 p-4 flex items-center justify-center">
+          <div className="w-full max-w-sm rounded-3xl bg-surface border border-line-strong p-6 text-center space-y-4 shadow-2xl">
+            <div className="w-12 h-12 rounded-2xl bg-canvas border border-line mx-auto flex items-center justify-center text-ink">
+              <RotateCw className="w-6 h-6" />
+            </div>
+            <h2 className="font-display text-2xl font-bold text-ink m-0">
+              Tilt Screen to Explore
+            </h2>
+            <p className="text-sm text-ink-soft leading-relaxed m-0">
+              World of Sanjay plays in widescreen 3D landscape on mobile. Confirm to rotate your view for gameplay.
+            </p>
+            <div className="flex flex-col gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => handleConfirmTilt(true)}
+                className="w-full py-3 rounded-xl bg-accent text-accent-ink font-semibold text-sm hover:opacity-90 cursor-pointer"
+              >
+                Confirm Tilt &amp; Explore
+              </button>
+              <button
+                type="button"
+                onClick={() => handleConfirmTilt(false)}
+                className="w-full py-2.5 rounded-xl border border-line-strong bg-canvas text-ink font-medium text-xs cursor-pointer"
+              >
+                Continue in Portrait
+              </button>
+              <button
+                type="button"
+                onClick={handleExitWorld}
+                className="text-xs font-mono text-ink-soft hover:text-ink pt-1 cursor-pointer"
+              >
+                &larr; Exit to Portfolio
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================
           3D TITLE SCREEN OVERLAY
          ================================================================ */}
       {phase === "intro" && !webglError && (
-        <div className="fixed inset-0 z-40 bg-black/55 p-4 flex items-center justify-center">
-          <div className="w-full max-w-xl rounded-3xl bg-surface border border-line-strong p-7 sm:p-10 text-center space-y-5 shadow-2xl">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-canvas border border-line font-mono text-[11px] uppercase tracking-widest text-ink-soft">
+        <div className="fixed inset-0 z-40 bg-black/55 p-3 sm:p-4 flex items-center justify-center">
+          <div
+            className={`w-full max-w-xl rounded-3xl bg-surface border border-line-strong text-center shadow-2xl ${
+              isCompactLandscape ? "p-4 sm:p-5 space-y-2.5" : "p-7 sm:p-10 space-y-5"
+            }`}
+          >
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-canvas border border-line font-mono text-[10px] sm:text-[11px] uppercase tracking-widest text-ink-soft">
               <Gamepad2 className="w-3.5 h-3.5" /> 3D Third-Person Quest &middot; BotW Style
             </span>
 
-            <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-ink m-0">
+            <h1
+              className={`font-display font-bold tracking-tight text-ink m-0 ${
+                isCompactLandscape ? "text-2xl sm:text-3xl" : "text-3xl sm:text-5xl"
+              }`}
+            >
               World of Sanjay
             </h1>
 
-            <p className="text-sm sm:text-base text-ink-soft leading-relaxed m-0">
+            <p
+              className={`text-ink-soft leading-relaxed m-0 ${
+                isCompactLandscape ? "text-xs max-w-md mx-auto" : "text-sm sm:text-base"
+              }`}
+            >
               Explore a cel-shaded 3D valley behind Sanjay—from{" "}
               <strong>Kumbakonam</strong> through <strong>Christ The King School</strong>,{" "}
               <strong>DSEC Perambalur</strong>, <strong>IBM SkillsBuild (AICTE)</strong>, and the{" "}
-              <strong>Sortyx Ventures Beacon Tower</strong>. Glide off ridges, inspect all 12
-              Shrines, and defeat 3 Boss Guardians!
+              <strong>Sortyx Ventures Beacon Tower</strong>.
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => enterAdventure(false)}
-                className="px-6 py-3 rounded-xl bg-accent text-accent-ink font-semibold text-sm hover:opacity-90 cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-accent text-accent-ink font-semibold text-xs sm:text-sm hover:opacity-90 cursor-pointer"
               >
                 Enter Overworld
               </button>
               <button
                 type="button"
                 onClick={() => enterAdventure(true)}
-                className="px-5 py-3 rounded-xl border border-line-strong bg-canvas text-ink font-medium text-sm hover:opacity-85 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl border border-line-strong bg-canvas text-ink font-medium text-xs sm:text-sm hover:opacity-85 cursor-pointer"
               >
                 Auto-Cruise Tour
               </button>
             </div>
 
-            <p className="font-mono text-[11px] text-ink-soft m-0">
-              WASD / Arrows Move &middot; Drag or Q/E Orbit Camera &middot; Space Jump / Paraglide &middot; F Interact &middot; Shift Sprint
-            </p>
+            {!isCompactLandscape && (
+              <p className="font-mono text-[11px] text-ink-soft m-0">
+                WASD / Arrows Move &middot; Drag or Q/E Orbit Camera &middot; Space Jump / Paraglide &middot; F Interact &middot; Shift Sprint
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -1093,12 +1252,16 @@ const WorldPage = () => {
           BOTTOM TOUCH THUMBSTICK + STAMINA RING + JUMP/GLIDE + REGION WARPS
          ================================================================ */}
       {phase === "playing" && !webglError && (
-        <div className="fixed bottom-3 inset-x-3 sm:bottom-5 sm:inset-x-5 z-30 flex flex-col gap-2.5 pointer-events-none">
+        <div
+          className={`fixed z-30 flex flex-col pointer-events-none ${
+            isCompactLandscape ? "bottom-2 inset-x-2.5 gap-1.5" : "bottom-3 inset-x-3 sm:bottom-5 sm:inset-x-5 gap-2.5"
+          }`}
+        >
           {/* Stamina Wheel + Contextual Interact Prompt */}
           <div className="flex items-center justify-center gap-3">
             {staminaUi < 100 && (
-              <div className="w-9 h-9 rounded-full bg-surface/90 border border-line flex items-center justify-center shadow-lg">
-                <svg viewBox="0 0 36 36" className="w-7 h-7 -rotate-90">
+              <div className="w-8 h-8 rounded-full bg-surface/90 border border-line flex items-center justify-center shadow-lg">
+                <svg viewBox="0 0 36 36" className="w-6 h-6 -rotate-90">
                   <circle cx="18" cy="18" r="14" fill="none" stroke="var(--line)" strokeWidth="4" />
                   <circle
                     cx="18"
@@ -1117,7 +1280,9 @@ const WorldPage = () => {
               <button
                 type="button"
                 onClick={triggerNearbyInteract}
-                className="pointer-events-auto px-4 py-2 rounded-full bg-accent text-accent-ink text-xs font-semibold shadow-xl flex items-center gap-2 animate-bounce cursor-pointer"
+                className={`pointer-events-auto rounded-full bg-accent text-accent-ink font-semibold shadow-xl flex items-center gap-2 animate-bounce cursor-pointer ${
+                  isCompactLandscape ? "px-3 py-1.5 text-[11px]" : "px-4 py-2 text-xs"
+                }`}
               >
                 <span className="px-1.5 py-0.5 rounded bg-canvas text-ink font-mono text-[10px]">
                   F
@@ -1147,25 +1312,35 @@ const WorldPage = () => {
                 joyVecRef.current = { x: 0, y: 0 };
               }}
               aria-label="Movement thumbstick"
-              className="pointer-events-auto relative w-24 h-24 rounded-full bg-surface border border-line-strong flex items-center justify-center touch-none shadow-lg"
+              className={`pointer-events-auto relative rounded-full bg-surface border border-line-strong flex items-center justify-center touch-none shadow-lg shrink-0 ${
+                isCompactLandscape ? "w-16 h-16" : "w-24 h-24"
+              }`}
             >
-              <Compass className="w-4 h-4 text-ink-soft opacity-40" />
+              <Compass className="w-3.5 h-3.5 text-ink-soft opacity-40" />
               <div
-                className="absolute w-10 h-10 rounded-full bg-accent text-accent-ink shadow-md pointer-events-none"
+                className={`absolute rounded-full bg-accent text-accent-ink shadow-md pointer-events-none ${
+                  isCompactLandscape ? "w-7 h-7" : "w-10 h-10"
+                }`}
                 style={{
                   transform: `translate(${stickKnob.x}px, ${stickKnob.y}px)`,
                 }}
               />
             </div>
 
-            {/* Region Fast-Travel Strip */}
-            <div className="pointer-events-auto hidden md:flex items-center gap-1.5 bg-surface border border-line-strong rounded-2xl px-2.5 py-1.5 shadow-xl">
+            {/* Region Fast-Travel Strip (Inline on Desktop & Compact Landscape) */}
+            <div
+              className={`pointer-events-auto items-center gap-1 bg-surface border border-line-strong rounded-2xl shadow-xl overflow-x-auto no-scrollbar ${
+                isCompactLandscape ? "flex px-2 py-1 max-w-[60%]" : "hidden md:flex px-2.5 py-1.5 gap-1.5"
+              }`}
+            >
               {WorldBiomes.map((b) => (
                 <button
                   key={b.id}
                   type="button"
                   onClick={() => warpToPoint(b.x, b.z + 10.5, Math.PI * 0.9)}
-                  className={`px-2.5 py-1 rounded-lg font-mono text-[11px] whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`rounded-lg font-mono whitespace-nowrap transition-colors cursor-pointer ${
+                    isCompactLandscape ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]"
+                  } ${
                     currentBiome.id === b.id
                       ? "bg-accent text-accent-ink font-semibold"
                       : "text-ink-soft hover:text-ink"
@@ -1177,14 +1352,16 @@ const WorldPage = () => {
             </div>
 
             {/* Action Buttons: Sprint + Jump/Paraglider */}
-            <div className="pointer-events-auto flex items-center gap-2">
+            <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onPointerDown={() => (keysRef.current.shift = true)}
                 onPointerUp={() => (keysRef.current.shift = false)}
                 onPointerLeave={() => (keysRef.current.shift = false)}
                 aria-label="Sprint"
-                className="w-11 h-11 rounded-full bg-surface border border-line-strong flex items-center justify-center text-ink active:scale-95 shadow-lg cursor-pointer"
+                className={`${
+                  isCompactLandscape ? "w-9 h-9" : "w-11 h-11"
+                } rounded-full bg-surface border border-line-strong flex items-center justify-center text-ink active:scale-95 shadow-lg cursor-pointer`}
                 title="Hold to Sprint (Shift)"
               >
                 <Zap className="w-4 h-4" />
@@ -1193,31 +1370,35 @@ const WorldPage = () => {
                 type="button"
                 onClick={handleJumpOrGlide}
                 aria-label="Jump or Paraglide"
-                className="w-12 h-12 rounded-full bg-accent text-accent-ink flex items-center justify-center active:scale-95 shadow-xl cursor-pointer"
+                className={`${
+                  isCompactLandscape ? "w-10 h-10" : "w-12 h-12"
+                } rounded-full bg-accent text-accent-ink flex items-center justify-center active:scale-95 shadow-xl cursor-pointer`}
                 title="Jump / Paraglide (Space)"
               >
-                <Wind className="w-5 h-5" />
+                <Wind className={isCompactLandscape ? "w-4 h-4" : "w-5 h-5"} />
               </button>
             </div>
           </div>
 
-          {/* Mobile Compact Region Warps */}
-          <div className="pointer-events-auto flex md:hidden items-center gap-1.5 overflow-x-auto no-scrollbar bg-surface border border-line-strong rounded-2xl px-2 py-1.5 shadow-xl">
-            {WorldBiomes.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => warpToPoint(b.x, b.z + 10.5, Math.PI * 0.9)}
-                className={`px-2.5 py-1 rounded-lg font-mono text-[10px] whitespace-nowrap transition-colors cursor-pointer ${
-                  currentBiome.id === b.id
-                    ? "bg-accent text-accent-ink font-semibold"
-                    : "text-ink-soft hover:text-ink"
-                }`}
-              >
-                0{b.index} {b.shortLabel}
-              </button>
-            ))}
-          </div>
+          {/* Mobile Portrait Compact Region Warps */}
+          {!isCompactLandscape && (
+            <div className="pointer-events-auto flex md:hidden items-center gap-1.5 overflow-x-auto no-scrollbar bg-surface border border-line-strong rounded-2xl px-2 py-1.5 shadow-xl">
+              {WorldBiomes.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => warpToPoint(b.x, b.z + 10.5, Math.PI * 0.9)}
+                  className={`px-2.5 py-1 rounded-lg font-mono text-[10px] whitespace-nowrap transition-colors cursor-pointer ${
+                    currentBiome.id === b.id
+                      ? "bg-accent text-accent-ink font-semibold"
+                      : "text-ink-soft hover:text-ink"
+                  }`}
+                >
+                  0{b.index} {b.shortLabel}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

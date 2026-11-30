@@ -26,7 +26,12 @@ const Services = () => {
   const jumpToContact = () => {
     setSelectedService(null);
     setTimeout(() => {
-      scroller.scrollTo("contact", { smooth: true, duration: 700, offset: -95 });
+      const el = document.getElementById("contact");
+      if (window.__lenis && el) {
+        window.__lenis.scrollTo(el, { offset: -95, duration: 1.0 });
+      } else {
+        scroller.scrollTo("contact", { smooth: true, duration: 700, offset: -95 });
+      }
     }, 100);
   };
 
