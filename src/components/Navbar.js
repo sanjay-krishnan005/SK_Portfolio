@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { scroller } from "react-scroll";
 import { motion, AnimatePresence } from "framer-motion";
@@ -9,59 +8,42 @@ import ProfileData from "../data/profile";
 import ContactData from "../data/contact";
 import { EDITORIAL_EASE } from "./motion/MotionPrimitives";
 
-const GRAVITY_EASE = [0.42, 0, 0.85, 0.55];
-
 /**
- * Renders lightweight single-node text during opening/idle for 60fps performance,
- * and switches cleanly to per-character falling gravity fragments all the way down
- * to the bottom edge of the menu box on close.
+ * Pre-renders lightweight single-layer character spans once on drawer mount
+ * so clicking Close/Nav toggles a single CSS class for locked 60fps compositor fall.
  */
-const GravityText = ({ text, isDropping, rowSeed = 0, noWrap = false }) => {
-  if (!isDropping) {
-    return (
-      <span className={noWrap ? "inline-block whitespace-nowrap" : "inline-block"}>
-        {text}
-      </span>
-    );
-  }
+const GravityText = ({ text, rowSeed = 0, noWrap = false }) => (
+  <span className={noWrap ? "inline-flex whitespace-nowrap" : "inline-flex flex-wrap"}>
+    <span className="sr-only">{text}</span>
+    {text.split("").map((char, idx) => {
+      const rotateDir = (idx + rowSeed) % 2 === 0 ? 1 : -1;
+      const dropDelay = `${(((idx * 13 + rowSeed * 23) % 7) * 0.022).toFixed(3)}s`;
+      const rotAngle = `${rotateDir * (14 + ((idx * 11 + rowSeed * 19) % 26))}deg`;
+      const xDrift = `${rotateDir * (6 + ((idx * 7) % 16))}px`;
+      const yDrop = `${760 + (idx % 4) * 50}px`;
 
-  return (
-    <span
-      className={noWrap ? "inline-flex whitespace-nowrap" : "inline-flex flex-wrap"}
-      aria-label={text}
-    >
-      {text.split("").map((char, idx) => {
-        const rotateDir = (idx + rowSeed) % 2 === 0 ? 1 : -1;
-        const dropDelay = ((idx * 13 + rowSeed * 23) % 7) * 0.022;
-        const rotAngle = rotateDir * (14 + ((idx * 11 + rowSeed * 19) % 26));
-        const xDrift = rotateDir * (6 + ((idx * 7) % 16));
-
-        return (
-          <motion.span
-            key={idx}
-            aria-hidden="true"
-            className="inline-block will-change-transform"
-            initial={{ y: 0, x: 0, rotate: 0, opacity: 1 }}
-            animate={{
-              y: 760 + (idx % 4) * 50,
-              x: xDrift,
-              rotate: rotAngle,
-              opacity: 0,
-            }}
-            transition={{ duration: 0.7, delay: dropDelay, ease: GRAVITY_EASE }}
-          >
-            {char === " " ? "\u00A0" : char}
-          </motion.span>
-        );
-      })}
-    </span>
-  );
-};
+      return (
+        <span
+          key={idx}
+          aria-hidden="true"
+          className="gravity-char"
+          style={{
+            "--gx": xDrift,
+            "--gy": yDrop,
+            "--gr": rotAngle,
+            "--gd": dropDelay,
+          }}
+        >
+          {char === " " ? "\u00A0" : char}
+        </span>
+      );
+    })}
+  </span>
+);
 
 const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDropping, setIsDropping] = useState(false);
-  const [mobileWave, setMobileWave] = useState(null);
   const [internalTheme, setInternalTheme] = useState(() => {
     try {
       return document.documentElement.dataset.theme === "light" ? "light" : "dark";
@@ -128,72 +110,37 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
   };
 
   const toggleTheme = (e) => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
+    const activeTheme =
+      document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    const nextTheme = activeTheme === "dark" ? "light" : "dark";
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const rect = e?.currentTarget?.getBoundingClientRect();
     const x = rect ? Math.round(rect.left + rect.width / 2) : Math.round(vw / 2);
     const y = rect ? Math.round(rect.top + rect.height / 2) : 44;
-    const maxRadius = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y));
+    const maxRadius = Math.ceil(
+      Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y))
+    );
 
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const isMobileDevice =
-      vw < 768 ||
-      (typeof window !== "undefined" &&
-        window.matchMedia &&
-        window.matchMedia("(pointer: coarse)").matches);
 
-    if (prefersReduced) {
-      applyThemeUpdate(nextTheme);
-      return;
-    }
-
-    // Mobile GPU 60fps Background Circle Reveal: expands at z-0 behind #main text, glyphs & cards
-    if (isMobileDevice) {
-      if (mobileWave) return;
-      const targetScale = Math.ceil((maxRadius * 2.2) / 20);
-      const prevColor = theme === "dark" ? "#171716" : "#f7f4f0";
-      const nextColor = nextTheme === "light" ? "#f7f4f0" : "#171716";
-      setMobileWave({ x, y, scale: targetScale, color: nextColor });
-
-      // Keep root html/body pinned to prevColor outside the wave while ink & cards fade smoothly mid-sweep
-      setTimeout(() => {
-        document.documentElement.style.backgroundColor = prevColor;
-        document.body.style.backgroundColor = prevColor;
-        document.documentElement.classList.add("theme-mobile-fade");
-        applyThemeUpdate(nextTheme);
-      }, 170);
-
-      // Once z-0 circle fills viewport behind content, release root backdrop cleanly to var(--sc-canvas)
-      setTimeout(() => {
-        document.documentElement.style.backgroundColor = "";
-        document.body.style.backgroundColor = "";
-        setMobileWave(null);
-      }, 610);
-
-      setTimeout(() => {
-        document.documentElement.classList.remove("theme-mobile-fade");
-      }, 660);
-      return;
-    }
-
-    if (typeof document.startViewTransition === "function") {
+    if (typeof document.startViewTransition === "function" && !prefersReduced) {
       const rootStyle = document.documentElement.style;
       rootStyle.setProperty("--theme-x", `${x}px`);
       rootStyle.setProperty("--theme-y", `${y}px`);
-      rootStyle.setProperty("--theme-r", `${Math.ceil(maxRadius)}px`);
+      rootStyle.setProperty("--theme-r", `${maxRadius}px`);
 
+      // Swap ONLY data-theme during View Transition (0ms React work, zero * transition storm)
       document.documentElement.classList.add("theme-switching");
       const transition = document.startViewTransition(() => {
-        flushSync(() => {
-          applyThemeUpdate(nextTheme);
-        });
+        document.documentElement.dataset.theme = nextTheme;
       });
       transition.finished.finally(() => {
         document.documentElement.classList.remove("theme-switching");
+        applyThemeUpdate(nextTheme);
       });
     } else {
       applyThemeUpdate(nextTheme);
@@ -250,31 +197,6 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
 
   return (
     <>
-      {/* Mobile 60fps Pure-GPU Circle Theme Reveal (z-0: sweeps cleanly behind content) */}
-      {mobileWave && (
-        <motion.div
-          aria-hidden="true"
-          initial={{ scale: 0.05 }}
-          animate={{ scale: mobileWave.scale }}
-          transition={{
-            duration: 0.56,
-            ease: [0.22, 1, 0.36, 1],
-          }}
-          style={{
-            position: "fixed",
-            left: `${mobileWave.x - 10}px`,
-            top: `${mobileWave.y - 10}px`,
-            width: "20px",
-            height: "20px",
-            borderRadius: "9999px",
-            backgroundColor: mobileWave.color,
-            zIndex: 0,
-            pointerEvents: "none",
-            willChange: "transform",
-          }}
-        />
-      )}
-
       <header className="fixed top-5 left-1/2 -translate-x-1/2 z-[100] w-[340px] max-w-[calc(100%-28px)]">
         <div className="bg-[#141414] text-[#f5f4f0] border border-white/15 rounded-[20px] h-[58px] px-4 flex items-center justify-between shadow-2xl shadow-black/40">
           <button
@@ -309,18 +231,8 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
               aria-label="Toggle color theme"
               className="w-8 h-8 rounded-full flex items-center justify-center text-[#bdbcb6] hover:text-white hover:bg-white/10 transition-transform active:scale-90"
             >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={theme}
-                  initial={{ rotate: -90, opacity: 0, scale: 0.7 }}
-                  animate={{ rotate: 0, opacity: 1, scale: 1 }}
-                  exit={{ rotate: 90, opacity: 0, scale: 0.7 }}
-                  transition={{ duration: 0.22 }}
-                  className="inline-flex items-center justify-center"
-                >
-                  {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                </motion.span>
-              </AnimatePresence>
+              <Sun className="w-4 h-4 theme-icon-sun" />
+              <Moon className="w-4 h-4 theme-icon-moon" />
             </button>
 
             <button
@@ -358,7 +270,9 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
               exit={{ clipPath: "inset(0% 0% 100% 0% round 24px)", y: -8, opacity: 0.7 }}
               transition={{ duration: 0.5, ease: EDITORIAL_EASE }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[600px] max-h-[calc(100svh-24px)] sm:max-h-[calc(100svh-48px)] rounded-3xl bg-[#f7f4f0] border border-[#deddd8] text-[#141414] p-6 sm:p-10 flex flex-col justify-between shadow-2xl overflow-hidden will-change-transform"
+              className={`w-full max-w-[600px] max-h-[calc(100svh-24px)] sm:max-h-[calc(100svh-48px)] rounded-3xl bg-[#f7f4f0] border border-[#deddd8] text-[#141414] p-6 sm:p-10 flex flex-col justify-between shadow-2xl overflow-hidden will-change-transform ${
+                isDropping ? "menu-drawer--dropping" : ""
+              }`}
             >
               {/* Top Close Bar */}
               <motion.div
@@ -377,7 +291,7 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
                   className="inline-flex items-center gap-3 text-base font-medium leading-none group cursor-pointer"
                 >
                   <span className="inline-flex items-center leading-none">
-                    <GravityText text="close" isDropping={isDropping} rowSeed={0} noWrap />
+                    <GravityText text="close" rowSeed={0} noWrap />
                   </span>
                   <span className="w-10 h-10 rounded-full bg-[#141414] text-[#f7f4f0] flex items-center justify-center transition-transform duration-300 group-hover:rotate-90 shrink-0">
                     <X className="w-4 h-4" />
@@ -404,7 +318,6 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
                       >
                         <GravityText
                           text={item.title}
-                          isDropping={isDropping}
                           rowSeed={idx + 1}
                           noWrap
                         />
@@ -433,7 +346,6 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
                     >
                       <GravityText
                         text={item.title}
-                        isDropping={isDropping}
                         rowSeed={idx + 5}
                         noWrap
                       />
@@ -458,7 +370,6 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
                 >
                   <GravityText
                     text={ContactData.email}
-                    isDropping={isDropping}
                     rowSeed={11}
                   />
                 </a>

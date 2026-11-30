@@ -1,5 +1,7 @@
 import React, { useEffect, memo } from "react";
 import Lenis from "lenis";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import HeroAboutSection from "../components/HeroAboutSection";
 import Skills from "../components/Skills";
 import Projects from "../components/Projects";
@@ -28,17 +30,19 @@ const HomePage = memo(({ introDone = true }) => {
       syncTouch: false,
     });
 
-    window.__lenis = lenis;
-    let rafId;
+    gsap.registerPlugin(ScrollTrigger);
 
-    const raf = (time) => {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
+    window.__lenis = lenis;
+    lenis.on("scroll", ScrollTrigger.update);
+
+    const tickLenis = (time) => {
+      lenis.raf(time * 1000);
     };
-    rafId = requestAnimationFrame(raf);
+    gsap.ticker.add(tickLenis);
+    gsap.ticker.lagSmoothing(0);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      gsap.ticker.remove(tickLenis);
       lenis.destroy();
       if (window.__lenis === lenis) {
         delete window.__lenis;

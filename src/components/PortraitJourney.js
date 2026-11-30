@@ -1,18 +1,21 @@
 import React, { useEffect, useRef } from "react";
 import { useReducedMotion } from "framer-motion";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import ProfileData from "../data/profile";
 
+gsap.registerPlugin(ScrollTrigger);
+
 /**
- * Single Travelling Portrait controller + Monumental Two-Line Scroll Split Parallax:
- * - #hero-portrait-anchor & #bio-portrait-anchor remain invisible anchors.
- * - Pre-baked grayscale front face flips cleanly in 3D (rotateY 0 -> 180deg) to full color.
- * - Line 1 (< AI ENGINEER) & Line 2 (& DEVELOPER />) glide smoothly apart on scroll.
+ * GSAP ScrollTrigger Portrait Controller + Hero Split Parallax:
+ * - Renders `position: absolute` directly inside `#about` so once scrubbed to
+ *   `#bio-portrait-anchor`, the portrait locks 1:1 with document flow (0px jitter/shake).
+ * - Pre-baked grayscale front canvas flips smoothly in 3D (rotateY 0 -> 180deg) to color.
  */
 const PortraitJourney = ({ line1Ref, line2Ref }) => {
   const outerRef = useRef(null);
   const flipRef = useRef(null);
   const frontCanvasRef = useRef(null);
-  const rafRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -41,139 +44,158 @@ const PortraitJourney = ({ line1Ref, line2Ref }) => {
   }, []);
 
   useEffect(() => {
-    let lastScrollY = -1;
-    let idleFrames = 0;
-    let baseW = 0;
-    let baseH = 0;
-    let metrics = null;
-    let wasOutOfView = false;
+    const aboutEl = document.getElementById("about");
+    const heroSlot = document.getElementById("hero-portrait-anchor");
+    const bioSlot = document.getElementById("bio-portrait-anchor");
+    const outer = outerRef.current;
+    const flip = flipRef.current;
 
-    const measure = () => {
-      const heroSlot = document.getElementById("hero-portrait-anchor");
-      const bioSlot = document.getElementById("bio-portrait-anchor");
-      const outer = outerRef.current;
-      if (!heroSlot || !bioSlot || !outer) return false;
+    if (!aboutEl || !heroSlot || !bioSlot || !outer || !flip) return undefined;
 
-      const sy = window.scrollY;
+    const computeCoords = () => {
+      const aboutRect = aboutEl.getBoundingClientRect();
       const heroRect = heroSlot.getBoundingClientRect();
       const bioRect = bioSlot.getBoundingClientRect();
-      baseW = Math.max(1, bioRect.width);
-      baseH = Math.max(1, bioRect.height);
-      outer.style.width = `${baseW}px`;
-      outer.style.height = `${baseH}px`;
+      const bioW = Math.max(1, bioRect.width);
+      const bioH = Math.max(1, bioRect.height);
 
-      metrics = {
-        heroLeft: heroRect.left,
-        heroDocTop: heroRect.top + sy,
-        heroW: heroRect.width,
-        bioLeft: bioRect.left,
-        bioDocTop: bioRect.top + sy,
-        bioW: baseW,
-        bioH: baseH,
-        vh: window.innerHeight,
-        targetScroll: Math.max(120, bioRect.top - heroRect.top - 90),
+      outer.style.width = `${bioW}px`;
+      outer.style.height = `${bioH}px`;
+
+      const heroX = heroRect.left - aboutRect.left;
+      const heroY = heroRect.top - aboutRect.top;
+      const bioX = bioRect.left - aboutRect.left;
+      const bioY = bioRect.top - aboutRect.top;
+      const scrollDistance = Math.max(180, bioY + bioH * 0.5 - window.innerHeight * 0.52);
+
+      return {
+        heroX,
+        heroY,
+        bioX,
+        bioY,
+        startScale: heroRect.width / bioW,
+        scrollDistance,
       };
-      return true;
     };
 
-    const tick = () => {
-      const outer = outerRef.current;
-      const flip = flipRef.current;
+    computeCoords();
 
-      if (!outer || !flip || (!metrics && !measure())) {
-        rafRef.current = requestAnimationFrame(tick);
-        return;
+    const ctx = gsap.context(() => {
+      gsap.set(outer, { opacity: 1 });
+
+      // Monumental Hero Title Split (< AI ENGINEER left, & DEVELOPER /> right)
+      if (!shouldReduceMotion && line1Ref?.current && line2Ref?.current) {
+        const heroTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: "#home",
+            start: "top top",
+            end: "bottom top",
+            scrub: true,
+            invalidateOnRefresh: true,
+          },
+        });
+        heroTl
+          .fromTo(
+            line1Ref.current,
+            { x: 0, y: 0, opacity: 1 },
+            { x: -115, y: -18, opacity: 0.12, ease: "none" },
+            0
+          )
+          .fromTo(
+            line2Ref.current,
+            { x: 0, y: 0, opacity: 1 },
+            { x: 115, y: -12, opacity: 0.12, ease: "none" },
+            0
+          );
       }
 
-      const y = window.scrollY;
-      const { heroLeft, heroDocTop, heroW, bioLeft, bioDocTop, bioW, vh, targetScroll } = metrics;
-
-      // Fast skip once scrolled completely below hero & bio portrait band
-      const heroP = Math.min(Math.max(y / Math.max(420, vh * 0.8), 0), 1);
-      if (!shouldReduceMotion && y <= vh * 1.4) {
-        if (line1Ref?.current) {
-          line1Ref.current.style.transform = `translate3d(${-heroP * 115}px, ${-heroP * 18}px, 0)`;
-          line1Ref.current.style.opacity = `${Math.max(0.12, 1 - heroP * 0.9)}`;
-        }
-        if (line2Ref?.current) {
-          line2Ref.current.style.transform = `translate3d(${heroP * 115}px, ${-heroP * 12}px, 0)`;
-          line2Ref.current.style.opacity = `${Math.max(0.12, 1 - heroP * 0.9)}`;
-        }
+      // Navbar wordmark subtle rotation near top of page
+      const wordmark = document.getElementById("nav-wordmark");
+      if (wordmark && !shouldReduceMotion) {
+        gsap.fromTo(
+          wordmark,
+          { rotate: 0 },
+          {
+            rotate: -14,
+            ease: "none",
+            scrollTrigger: {
+              trigger: document.documentElement,
+              start: 0,
+              end: 900,
+              scrub: 0.25,
+            },
+          }
+        );
       }
 
-      // Navbar wordmark subtle rotation on scroll (bounded near top to avoid off-screen churn)
-      if (!shouldReduceMotion && y <= 1350) {
-        const wordmark = document.getElementById("nav-wordmark");
-        if (wordmark) {
-          const tilt = Math.sin(Math.min(y, 1200) * 0.005) * -14;
-          wordmark.style.transform = `rotate(${tilt.toFixed(2)}deg)`;
-        }
-      }
+      // Document-locked Portrait travel: starts in hero slot, arrives & locks cleanly in bio slot
+      const portraitTl = gsap.timeline({
+        scrollTrigger: {
+          trigger: aboutEl,
+          start: "top top",
+          end: () => `+=${computeCoords().scrollDistance}`,
+          scrub: true,
+          invalidateOnRefresh: true,
+          onRefresh: () => computeCoords(),
+        },
+      });
 
-      const rawProgress = y / targetScroll;
-      const progress = Math.min(Math.max(rawProgress, 0), 1);
-      const ease = progress * progress * (3 - 2 * progress);
+      portraitTl.fromTo(
+        outer,
+        {
+          x: () => computeCoords().heroX,
+          y: () => computeCoords().heroY,
+          scale: () => computeCoords().startScale,
+        },
+        {
+          x: () => computeCoords().bioX,
+          y: () => computeCoords().bioY,
+          scale: 1,
+          ease: "power1.inOut",
+        },
+        0
+      );
 
-      const heroViewportTop = heroDocTop - y;
-      const bioViewportTop = bioDocTop - y;
+      portraitTl.fromTo(
+        flip,
+        {
+          rotateY: shouldReduceMotion ? 180 : 0,
+          transformPerspective: 1200,
+        },
+        {
+          rotateY: 180,
+          transformPerspective: 1200,
+          ease: "power1.inOut",
+        },
+        0
+      );
+    }, aboutEl);
 
-      const left = heroLeft + (bioLeft - heroLeft) * ease;
-      const top = heroViewportTop + (bioViewportTop - heroViewportTop) * ease;
-      const curW = heroW + (bioW - heroW) * ease;
-      const scale = curW / Math.max(1, baseW);
-
-      const visible = top + baseH * scale > -180 && top < vh + 180;
-
-      if (!visible) {
-        if (!wasOutOfView) {
-          outer.style.opacity = "0";
-          wasOutOfView = true;
-        }
-      } else {
-        wasOutOfView = false;
-        outer.style.opacity = "1";
-        outer.style.transform = `translate3d(${left}px, ${top}px, 0) scale(${scale})`;
-
-        if (shouldReduceMotion) {
-          flip.style.transform = "perspective(1200px) rotateY(180deg)";
-        } else {
-          const rotY = ease * 180;
-          flip.style.transform = `perspective(1200px) rotateY(${rotY}deg)`;
-        }
-      }
-
-      if (Math.abs(y - lastScrollY) > 0.1) {
-        lastScrollY = y;
-        idleFrames = 0;
-        rafRef.current = requestAnimationFrame(tick);
-      } else if (idleFrames < 6) {
-        idleFrames++;
-        rafRef.current = requestAnimationFrame(tick);
-      } else {
-        rafRef.current = null;
-      }
+    // Re-sync coordinates cleanly when fonts load or section height changes (e.g., mobile bar)
+    let refreshRaf = null;
+    const scheduleRefresh = () => {
+      if (refreshRaf) return;
+      refreshRaf = requestAnimationFrame(() => {
+        refreshRaf = null;
+        ScrollTrigger.refresh();
+      });
     };
 
-    const wake = () => {
-      if (!rafRef.current) {
-        rafRef.current = requestAnimationFrame(tick);
-      }
-    };
+    let ro;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(scheduleRefresh);
+      ro.observe(aboutEl);
+      ro.observe(bioSlot);
+    }
 
-    const onResize = () => {
-      measure();
-      wake();
-    };
-
-    measure();
-    rafRef.current = requestAnimationFrame(tick);
-    window.addEventListener("scroll", wake, { passive: true });
-    window.addEventListener("resize", onResize, { passive: true });
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(scheduleRefresh).catch(() => {});
+    }
 
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      window.removeEventListener("scroll", wake);
-      window.removeEventListener("resize", onResize);
+      if (refreshRaf) cancelAnimationFrame(refreshRaf);
+      ro?.disconnect();
+      ctx.revert();
     };
   }, [shouldReduceMotion, line1Ref, line2Ref]);
 
@@ -182,7 +204,7 @@ const PortraitJourney = ({ line1Ref, line2Ref }) => {
       ref={outerRef}
       aria-hidden="true"
       style={{
-        position: "fixed",
+        position: "absolute",
         left: 0,
         top: 0,
         zIndex: 25,
