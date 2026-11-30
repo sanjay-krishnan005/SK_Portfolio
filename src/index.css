@@ -85,7 +85,9 @@ html.theme-switching *::after {
 
 ::view-transition-new(root) {
   z-index: 9999;
-  animation: theme-radial-reveal 1s cubic-bezier(0.32, 0.72, 0, 1) both;
+  will-change: clip-path;
+  transform: translateZ(0);
+  animation: theme-radial-reveal 0.92s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 @keyframes theme-radial-reveal {

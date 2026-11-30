@@ -18,13 +18,6 @@ const WorldFallback = () => (
 
 function App() {
   const [introDone, setIntroDone] = useState(false);
-  const [theme, setTheme] = useState(() => {
-    try {
-      return document.documentElement.dataset.theme === "light" ? "light" : "dark";
-    } catch {
-      return "dark";
-    }
-  });
 
   const handleIntroComplete = useCallback(() => {
     setIntroDone(true);
@@ -38,7 +31,7 @@ function App() {
       <BrowserRouter>
         <div className="App min-h-[100svh] bg-canvas text-ink selection:bg-ink selection:text-canvas">
           {!isWorldRoute && <IntroCurtain onComplete={handleIntroComplete} />}
-          <Navbar theme={theme} onThemeChange={setTheme} />
+          <Navbar />
           <Routes>
             <Route path="/" element={<HomePage introDone={introDone} />} />
             <Route
@@ -51,7 +44,7 @@ function App() {
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-          <ToastContainer theme={theme} position="bottom-right" />
+          <ToastContainer theme="dark" position="bottom-right" />
         </div>
       </BrowserRouter>
     </MotionConfig>

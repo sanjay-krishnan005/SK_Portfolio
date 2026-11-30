@@ -136,7 +136,8 @@ const WorldPage = () => {
     shift: false,
   });
   const joyVecRef = useRef({ x: 0, y: 0 }); // virtual mobile thumbstick
-  const pointerDragRef = useRef({ active: false, lastX: 0, lastY: 0 });
+  const stickPointerIdRef = useRef(null);
+  const pointerDragRef = useRef({ active: false, pointerId: null, lastX: 0, lastY: 0 });
 
   // Game UI State
   const [phase, setPhase] = useState(() =>
@@ -818,13 +819,19 @@ const WorldPage = () => {
     [isPortraitMobile, forceLandscape]
   );
 
-  // Camera Mouse/Touch Orbit Handlers on 3D Viewport
+  // Camera Mouse/Touch Orbit Handlers on 3D Viewport (isolated by pointerId for multi-touch)
   const onPointerDownView = (e) => {
     if (phase !== "playing" || modalOpenRef.current) return;
-    pointerDragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
+    if (pointerDragRef.current.active) return;
+    pointerDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      lastX: e.clientX,
+      lastY: e.clientY,
+    };
   };
   const onPointerMoveView = (e) => {
-    if (!pointerDragRef.current.active) return;
+    if (!pointerDragRef.current.active || e.pointerId !== pointerDragRef.current.pointerId) return;
     const rawDx = e.clientX - pointerDragRef.current.lastX;
     const rawDy = e.clientY - pointerDragRef.current.lastY;
     pointerDragRef.current.lastX = e.clientX;
@@ -835,8 +842,10 @@ const WorldPage = () => {
     camYawRef.current -= dx * 0.0055;
     camPitchRef.current = Math.max(0.08, Math.min(0.95, camPitchRef.current + dy * 0.0045));
   };
-  const onPointerUpView = () => {
+  const onPointerUpView = (e) => {
+    if (e && pointerDragRef.current.pointerId !== null && e.pointerId !== pointerDragRef.current.pointerId) return;
     pointerDragRef.current.active = false;
+    pointerDragRef.current.pointerId = null;
   };
 
   // Virtual Analog Thumbstick Handlers (remaps cleanly in 90deg rotated stage)
@@ -1293,21 +1302,32 @@ const WorldPage = () => {
           </div>
 
           <div className="flex items-end justify-between gap-2">
-            {/* Virtual 360deg Analog Thumbstick */}
+            {/* Virtual 360deg Analog Thumbstick (True Multi-Touch Pointer Tracking) */}
             <div
               ref={stickBaseRef}
               onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
+                e.stopPropagation();
+                stickPointerIdRef.current = e.pointerId;
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // Ignore unsupported capture
+                }
                 updateThumbstick(e.clientX, e.clientY);
               }}
               onPointerMove={(e) => {
-                if (e.buttons > 0 || e.pressure > 0) updateThumbstick(e.clientX, e.clientY);
+                if (stickPointerIdRef.current !== e.pointerId) return;
+                updateThumbstick(e.clientX, e.clientY);
               }}
-              onPointerUp={() => {
+              onPointerUp={(e) => {
+                if (stickPointerIdRef.current !== e.pointerId) return;
+                stickPointerIdRef.current = null;
                 setStickKnob({ x: 0, y: 0 });
                 joyVecRef.current = { x: 0, y: 0 };
               }}
-              onPointerCancel={() => {
+              onPointerCancel={(e) => {
+                if (stickPointerIdRef.current !== e.pointerId) return;
+                stickPointerIdRef.current = null;
                 setStickKnob({ x: 0, y: 0 });
                 joyVecRef.current = { x: 0, y: 0 };
               }}
@@ -1351,28 +1371,44 @@ const WorldPage = () => {
               ))}
             </div>
 
-            {/* Action Buttons: Sprint + Jump/Paraglider */}
+            {/* Action Buttons: Simultaneous Multi-Touch Sprint + Jump/Paraglider */}
             <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onPointerDown={() => (keysRef.current.shift = true)}
-                onPointerUp={() => (keysRef.current.shift = false)}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  keysRef.current.shift = true;
+                }}
+                onPointerUp={(e) => {
+                  e.stopPropagation();
+                  keysRef.current.shift = false;
+                }}
+                onPointerCancel={() => (keysRef.current.shift = false)}
                 onPointerLeave={() => (keysRef.current.shift = false)}
                 aria-label="Sprint"
                 className={`${
                   isCompactLandscape ? "w-9 h-9" : "w-11 h-11"
-                } rounded-full bg-surface border border-line-strong flex items-center justify-center text-ink active:scale-95 shadow-lg cursor-pointer`}
+                } rounded-full bg-surface border border-line-strong flex items-center justify-center text-ink active:scale-95 shadow-lg cursor-pointer touch-none select-none`}
                 title="Hold to Sprint (Shift)"
               >
                 <Zap className="w-4 h-4" />
               </button>
               <button
                 type="button"
-                onClick={handleJumpOrGlide}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  handleJumpOrGlide();
+                }}
+                onClick={(e) => {
+                  // Fallback for keyboard Enter/Space accessibility activation
+                  if (e.detail === 0) handleJumpOrGlide();
+                }}
                 aria-label="Jump or Paraglide"
                 className={`${
                   isCompactLandscape ? "w-10 h-10" : "w-12 h-12"
-                } rounded-full bg-accent text-accent-ink flex items-center justify-center active:scale-95 shadow-xl cursor-pointer`}
+                } rounded-full bg-accent text-accent-ink flex items-center justify-center active:scale-95 shadow-xl cursor-pointer touch-none select-none`}
                 title="Jump / Paraglide (Space)"
               >
                 <Wind className={isCompactLandscape ? "w-4 h-4" : "w-5 h-5"} />

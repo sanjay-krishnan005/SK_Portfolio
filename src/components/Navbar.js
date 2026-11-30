@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { scroller } from "react-scroll";
 import { motion, AnimatePresence } from "framer-motion";
@@ -9,11 +8,11 @@ import ProfileData from "../data/profile";
 import ContactData from "../data/contact";
 import { EDITORIAL_EASE } from "./motion/MotionPrimitives";
 
-const GRAVITY_EASE = [0.55, 0, 1, 0.45];
+const GRAVITY_EASE = [0.42, 0, 0.85, 0.48];
 
 /**
  * Renders lightweight single-node text during opening/idle for 60fps performance,
- * and switches cleanly to per-character falling gravity fragments on close.
+ * and drops characters smoothly all the way to the drawer bottom on close.
  */
 const GravityText = ({ text, isDropping, rowSeed = 0, noWrap = false }) => {
   if (!isDropping) {
@@ -31,7 +30,7 @@ const GravityText = ({ text, isDropping, rowSeed = 0, noWrap = false }) => {
     >
       {text.split("").map((char, idx) => {
         const rotateDir = (idx + rowSeed) % 2 === 0 ? 1 : -1;
-        const dropDelay = ((idx * 17 + rowSeed * 29) % 7) * 0.018;
+        const dropDelay = ((idx * 17 + rowSeed * 29) % 8) * 0.026;
         const rotAngle = rotateDir * (14 + ((idx * 11 + rowSeed * 19) % 26));
         const xDrift = rotateDir * (6 + ((idx * 7) % 18));
 
@@ -42,12 +41,12 @@ const GravityText = ({ text, isDropping, rowSeed = 0, noWrap = false }) => {
             className="inline-block will-change-transform"
             initial={{ y: 0, x: 0, rotate: 0, opacity: 1 }}
             animate={{
-              y: 440 + (idx % 3) * 45,
+              y: 660 + (idx % 4) * 60,
               x: xDrift,
               rotate: rotAngle,
               opacity: 0,
             }}
-            transition={{ duration: 0.46, delay: dropDelay, ease: GRAVITY_EASE }}
+            transition={{ duration: 0.76, delay: dropDelay, ease: GRAVITY_EASE }}
           >
             {char === " " ? "\u00A0" : char}
           </motion.span>
@@ -85,15 +84,16 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
   const closeWithDrop = (afterClose) => {
     if (isDropping) return;
     setIsDropping(true);
+    // Let gravity characters fall completely to bottom of menu drawer before closing & navigating
     setTimeout(() => {
       document.body.style.overflow = "";
       window.__lenis?.start();
       setIsMenuOpen(false);
       setIsDropping(false);
       if (afterClose) {
-        requestAnimationFrame(() => afterClose());
+        setTimeout(() => afterClose(), 180);
       }
-    }, 440);
+    }, 880);
   };
 
   useEffect(() => {
@@ -129,18 +129,8 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
       typeof window !== "undefined" &&
       window.matchMedia &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const isMobileDevice =
-      vw < 768 ||
-      (typeof window !== "undefined" &&
-        window.matchMedia &&
-        window.matchMedia("(pointer: coarse)").matches);
 
-    // On mobile, skip full-screen dual-bitmap View Transition clip-path to avoid GPU fill lag
-    if (
-      !isMobileDevice &&
-      typeof document.startViewTransition === "function" &&
-      !prefersReduced
-    ) {
+    if (typeof document.startViewTransition === "function" && !prefersReduced) {
       const rect = e?.currentTarget?.getBoundingClientRect();
       const x = rect ? Math.round(rect.left + rect.width / 2) : Math.round(vw / 2);
       const y = rect ? Math.round(rect.top + rect.height / 2) : 44;
@@ -151,21 +141,19 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
       rootStyle.setProperty("--theme-y", `${y}px`);
       rootStyle.setProperty("--theme-r", `${Math.ceil(maxRadius)}px`);
 
+      // Swap ONLY data-theme attribute inside View Transition (zero full-page React re-render lag)
       document.documentElement.classList.add("theme-switching");
       const transition = document.startViewTransition(() => {
-        flushSync(() => {
-          applyThemeUpdate(nextTheme);
-        });
+        document.documentElement.dataset.theme = nextTheme;
+      });
+      transition.ready.then(() => {
+        requestAnimationFrame(() => applyThemeUpdate(nextTheme));
       });
       transition.finished.finally(() => {
         document.documentElement.classList.remove("theme-switching");
       });
     } else {
-      document.documentElement.classList.add("theme-mobile-fade");
       applyThemeUpdate(nextTheme);
-      setTimeout(() => {
-        document.documentElement.classList.remove("theme-mobile-fade");
-      }, 240);
     }
   };
 
@@ -174,13 +162,13 @@ const Navbar = ({ theme: controlledTheme, onThemeChange }) => {
     const targetEl = document.getElementById(sectionId);
     if (window.__lenis && targetEl) {
       window.__lenis.start();
-      window.__lenis.scrollTo(targetEl, { offset: -95, duration: 1.05, force: true });
+      window.__lenis.scrollTo(targetEl, { offset: -95, duration: 1.45, force: true });
     } else if (targetEl) {
       targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
     } else {
       scroller.scrollTo(sectionId, {
         smooth: true,
-        duration: 700,
+        duration: 850,
         offset: -95,
       });
     }

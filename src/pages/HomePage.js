@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, memo } from "react";
 import Lenis from "lenis";
 import HeroAboutSection from "../components/HeroAboutSection";
 import Skills from "../components/Skills";
@@ -10,7 +10,7 @@ import Contact from "../components/Contact";
 import Footer from "../components/Footer";
 import ScrollToTopButton from "../components/ScrollToTop";
 
-const HomePage = ({ introDone = true }) => {
+const HomePage = memo(({ introDone = true }) => {
   useEffect(() => {
     const prefersReduced =
       typeof window !== "undefined" &&
@@ -20,10 +20,13 @@ const HomePage = ({ introDone = true }) => {
     if (prefersReduced) return undefined;
 
     const lenis = new Lenis({
-      duration: 1.15,
+      duration: 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      touchMultiplier: 1.35,
+      syncTouch: true,
+      syncTouchLerp: 0.085,
+      touchInertiaExponent: 1.55,
+      touchMultiplier: 1.15,
     });
 
     window.__lenis = lenis;
@@ -57,6 +60,6 @@ const HomePage = ({ introDone = true }) => {
       <ScrollToTopButton />
     </main>
   );
-};
+});
 
 export default HomePage;
