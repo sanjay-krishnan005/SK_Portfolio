@@ -136,8 +136,7 @@ const WorldPage = () => {
     shift: false,
   });
   const joyVecRef = useRef({ x: 0, y: 0 }); // virtual mobile thumbstick
-  const stickPointerIdRef = useRef(null);
-  const pointerDragRef = useRef({ active: false, pointerId: null, lastX: 0, lastY: 0 });
+  const pointerDragRef = useRef({ active: false, lastX: 0, lastY: 0 });
 
   // Game UI State
   const [phase, setPhase] = useState(() =>
@@ -163,9 +162,11 @@ const WorldPage = () => {
   const [horizonReached, setHorizonReached] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
 
-  // Touch thumbstick visual state
+  // Touch thumbstick visual state + per-pointer tracking for true multi-touch
   const [stickKnob, setStickKnob] = useState({ x: 0, y: 0 });
   const stickBaseRef = useRef(null);
+  const stickPointerIdRef = useRef(null);
+  const camPointerIdRef = useRef(null);
 
   // Interactive Modals
   const [openProject, setOpenProject] = useState(null);
@@ -819,19 +820,15 @@ const WorldPage = () => {
     [isPortraitMobile, forceLandscape]
   );
 
-  // Camera Mouse/Touch Orbit Handlers on 3D Viewport (isolated by pointerId for multi-touch)
+  // Camera Mouse/Touch Orbit Handlers on 3D Viewport (tracks its own pointerId)
   const onPointerDownView = (e) => {
     if (phase !== "playing" || modalOpenRef.current) return;
-    if (pointerDragRef.current.active) return;
-    pointerDragRef.current = {
-      active: true,
-      pointerId: e.pointerId,
-      lastX: e.clientX,
-      lastY: e.clientY,
-    };
+    if (camPointerIdRef.current !== null) return;
+    camPointerIdRef.current = e.pointerId;
+    pointerDragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
   };
   const onPointerMoveView = (e) => {
-    if (!pointerDragRef.current.active || e.pointerId !== pointerDragRef.current.pointerId) return;
+    if (!pointerDragRef.current.active || e.pointerId !== camPointerIdRef.current) return;
     const rawDx = e.clientX - pointerDragRef.current.lastX;
     const rawDy = e.clientY - pointerDragRef.current.lastY;
     pointerDragRef.current.lastX = e.clientX;
@@ -843,9 +840,10 @@ const WorldPage = () => {
     camPitchRef.current = Math.max(0.08, Math.min(0.95, camPitchRef.current + dy * 0.0045));
   };
   const onPointerUpView = (e) => {
-    if (e && pointerDragRef.current.pointerId !== null && e.pointerId !== pointerDragRef.current.pointerId) return;
-    pointerDragRef.current.active = false;
-    pointerDragRef.current.pointerId = null;
+    if (e.pointerId === camPointerIdRef.current) {
+      camPointerIdRef.current = null;
+      pointerDragRef.current.active = false;
+    }
   };
 
   // Virtual Analog Thumbstick Handlers (remaps cleanly in 90deg rotated stage)
@@ -1302,31 +1300,33 @@ const WorldPage = () => {
           </div>
 
           <div className="flex items-end justify-between gap-2">
-            {/* Virtual 360deg Analog Thumbstick (True Multi-Touch Pointer Tracking) */}
+            {/* Virtual 360deg Analog Thumbstick (True Multi-Touch Isolated Pointer) */}
             <div
               ref={stickBaseRef}
               onPointerDown={(e) => {
                 e.stopPropagation();
+                if (stickPointerIdRef.current !== null) return;
                 stickPointerIdRef.current = e.pointerId;
                 try {
                   e.currentTarget.setPointerCapture(e.pointerId);
                 } catch {
-                  // Ignore unsupported capture
+                  // Ignore unsupported pointer capture
                 }
                 updateThumbstick(e.clientX, e.clientY);
               }}
               onPointerMove={(e) => {
-                if (stickPointerIdRef.current !== e.pointerId) return;
+                if (e.pointerId !== stickPointerIdRef.current) return;
+                e.stopPropagation();
                 updateThumbstick(e.clientX, e.clientY);
               }}
               onPointerUp={(e) => {
-                if (stickPointerIdRef.current !== e.pointerId) return;
+                if (e.pointerId !== stickPointerIdRef.current) return;
                 stickPointerIdRef.current = null;
                 setStickKnob({ x: 0, y: 0 });
                 joyVecRef.current = { x: 0, y: 0 };
               }}
               onPointerCancel={(e) => {
-                if (stickPointerIdRef.current !== e.pointerId) return;
+                if (e.pointerId !== stickPointerIdRef.current) return;
                 stickPointerIdRef.current = null;
                 setStickKnob({ x: 0, y: 0 });
                 joyVecRef.current = { x: 0, y: 0 };
@@ -1371,13 +1371,12 @@ const WorldPage = () => {
               ))}
             </div>
 
-            {/* Action Buttons: Simultaneous Multi-Touch Sprint + Jump/Paraglider */}
-            <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+            {/* Action Buttons: Sprint + Jump/Paraglider (Instant Multi-Touch PointerDown) */}
+            <div className="pointer-events-auto flex items-center gap-1.5 shrink-0 touch-none">
               <button
                 type="button"
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  e.preventDefault();
                   keysRef.current.shift = true;
                 }}
                 onPointerUp={(e) => {
@@ -1398,12 +1397,7 @@ const WorldPage = () => {
                 type="button"
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  e.preventDefault();
                   handleJumpOrGlide();
-                }}
-                onClick={(e) => {
-                  // Fallback for keyboard Enter/Space accessibility activation
-                  if (e.detail === 0) handleJumpOrGlide();
                 }}
                 aria-label="Jump or Paraglide"
                 className={`${

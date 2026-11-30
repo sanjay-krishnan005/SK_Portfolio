@@ -61,6 +61,12 @@ html.lenis body {
   overflow: hidden;
 }
 
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -74,15 +80,20 @@ html.lenis body {
 ::view-transition-new(root) {
   z-index: 9999;
   will-change: clip-path;
+  animation: theme-radial-reveal 0.82s cubic-bezier(0.28, 0.72, 0.12, 1) both;
+}
+
+@keyframes theme-radial-reveal {
+  0% {
+    clip-path: circle(0px at var(--theme-x, 50%) var(--theme-y, 44px));
+  }
+  100% {
+    clip-path: circle(var(--theme-r, 150vmax) at var(--theme-x, 50%) var(--theme-y, 44px));
+  }
 }
 
 [data-theme="light"] .code-glyph-canvas {
   filter: invert(1);
-}
-
-[data-theme="dark"] .theme-icon-moon,
-[data-theme="light"] .theme-icon-sun {
-  display: none;
 }
 
 *,
